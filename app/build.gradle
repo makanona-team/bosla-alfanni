@@ -14,8 +14,8 @@ android {
         applicationId 'com.feras.bosla'
         minSdk 26
         targetSdk 34
-        versionCode 100
-        versionName '1.0'
+        versionCode 110
+        versionName '1.1'
         if (project.hasProperty('vc')) { versionCode project.property('vc') as int; versionName(project.property('vn') as String) }   // لفحص التحديث بس
         buildConfigField 'String', 'API_URL', "\"${apiUrl}\""
     }
@@ -50,7 +50,7 @@ android {
 // الخريطة لازم تكون داخل التطبيق، وإلا يفشل البناء صراحة
 tasks.register('checkWeb') {
     doLast {
-        ['index.html', 'core.js', 'news.js', 'app.js', 'app.css', 'leaflet.js', 'leaflet.css'].each {
+        ['index.html', 'core.js', 'map.js', 'news.js', 'app.js', 'app.css', 'leaflet.js', 'leaflet.css'].each {
             if (!file("src/main/assets/www/$it").exists()) throw new GradleException("ناقص: www/$it — شغّل ci/leaflet.sh")
         }
     }

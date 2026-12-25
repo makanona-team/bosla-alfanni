@@ -53,7 +53,7 @@ public class MainActivity extends Activity implements Compass.Out {
     static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
     static final int RQ_GPS = 1, RQ_OPEN = 2, RQ_SAVE = 3;
     static final String OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-    private static final Pattern DEM = Pattern.compile("/dem/(\\d{1,4})/(\\d{1,4})\\.png"), MAP = Pattern.compile("/map/(\\d{1,2})/(\\d{1,7})/(\\d{1,7})\\.png");
+    private static final Pattern DEM = Pattern.compile("/dem/(\\d{1,4})/(\\d{1,4})\\.png"), MAP = Pattern.compile("/map/(\\d{1,2})/(\\d{1,7})/(\\d{1,7})\\.png"), SAT = Pattern.compile("/sat/(\\d{1,2})/(\\d{1,7})/(\\d{1,7})\\.jpg");
 
     private WebView web;
     private Compass compass;
@@ -61,7 +61,7 @@ public class MainActivity extends Activity implements Compass.Out {
     private final ArrayList<String> queue = new ArrayList<>();
     private final ExecutorService ex = Executors.newCachedThreadPool();
     private byte[] saveData;
-    private volatile String mapUrl = OSM;
+    private volatile String mapUrl = OSM, satUrl = "";
     private volatile boolean updating;
 
     @Override
@@ -70,6 +70,7 @@ public class MainActivity extends Activity implements Compass.Out {
         super.onCreate(b);
         compass = new Compass(this, this);
         mapUrl = getSharedPreferences("n", 0).getString("map", OSM);
+        satUrl = getSharedPreferences("n", 0).getString("sat", "");
         build();
         intent(getIntent());
         ex.execute(() -> Files.trim(new File(getCacheDir(), "map"), 80L << 20));
@@ -152,6 +153,8 @@ public class MainActivity extends Activity implements Compass.Out {
             if (m.matches()) return resp(200, "image/png", dem(m.group(1), m.group(2)));
             m = MAP.matcher(p);
             if (m.matches()) return resp(200, "image/png", map(m.group(1), m.group(2), m.group(3)));
+            m = SAT.matcher(p);
+            if (m.matches()) return resp(200, "image/jpeg", sat(m.group(1), m.group(2), m.group(3)));
             if (!p.matches("/[a-zA-Z0-9_.-]+")) return resp(404, "text/plain", new byte[0]);
             String t = p.endsWith(".js") ? "text/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".html") ? "text/html" : "application/octet-stream";
             try (InputStream in = getAssets().open("www" + p)) { return resp(200, t, Files.all(in, 8 << 20)); }
@@ -183,6 +186,15 @@ public class MainActivity extends Activity implements Compass.Out {
         if (has && System.currentTimeMillis() - f.lastModified() < 30L * 86400000) return Files.read(f);
         try { byte[] b = Files.get(u, 2 << 20); Files.write(f, b); return b; }
         catch (Exception e) { if (has) return Files.read(f); throw e; }
+    }
+
+    /** صور القمر الصناعي: بلا حفظ بالموبايل. المكبّرة الصغيرة كتير = «ما في صورة هون»، فالواجهة بتكبّر الأبعد. */
+    private byte[] sat(String z, String x, String y) throws Exception {
+        if (satUrl.isEmpty()) throw new Exception("sat");
+        byte[] b = Files.get(satUrl.replace("{z}", z).replace("{x}", x).replace("{y}", y), 2 << 20);
+        boolean img = png(b) || (b.length > 100 && (b[0] & 255) == 0xFF && (b[1] & 255) == 0xD8);
+        if (!img || (Integer.parseInt(z) > 17 && b.length < 3000)) throw new Exception("sat");
+        return b;
     }
 
     // ===== تواصل مع الصفحة =====
@@ -364,6 +376,14 @@ public class MainActivity extends Activity implements Compass.Out {
             if (!u.matches("https://[a-zA-Z0-9.-]+/\\S*") || !u.contains("{z}") || !u.contains("{x}") || !u.contains("{y}")) return;
             mapUrl = u;
             getSharedPreferences("n", 0).edit().putString("map", u).apply();
+        }
+
+        @JavascriptInterface
+        public void sat(String u) {
+            if (u == null) u = "";
+            if (!u.isEmpty() && (!u.matches("https://[a-zA-Z0-9.-]+/\\S*") || !u.contains("{z}") || !u.contains("{x}") || !u.contains("{y}"))) return;
+            satUrl = u;
+            getSharedPreferences("n", 0).edit().putString("sat", u).apply();
         }
 
         @JavascriptInterface

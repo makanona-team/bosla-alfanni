@@ -35,30 +35,32 @@ let shut=null;
 function sheet(t,h,onClose){closeSheet();shut=onClose||null;const M=$('#modal');M.innerHTML=`<div><h2>${esc(t)}</h2>${h}<button class="btn ghost w mt" onclick="closeSheet()">✕ سكّر</button></div>`;M.hidden=false;M.onclick=e=>{if(e.target===M)closeSheet();};}
 function closeSheet(){const M=$('#modal'),f=shut;shut=null;M.hidden=true;M.innerHTML='';if(f)f();}
 function ask(t,yes){return new Promise(r=>{let v=false;sheet('تأكيد',`<div style="font-size:15px;white-space:pre-line">${esc(t)}</div><button class="btn w mt" id="ask_y">${esc(yes||'نعم')}</button>`,()=>r(v));$('#ask_y').onclick=()=>{v=true;closeSheet();};});}
-function goBack(){if(!$('#block').hidden)return false;if(!$('#modal').hidden){closeSheet();return true;}if($('#cmp_pm')&&$('#cmp_pm').innerHTML){$('#cmp_pm').innerHTML='';return true;}if(DSH.tab!=='aim'){dshTab('aim');return true;}return false;}
+function goBack(){if(!$('#block').hidden)return false;if(!$('#modal').hidden){closeSheet();return true;}if($('#cmp_pm')&&$('#cmp_pm').innerHTML){$('#cmp_pm').innerHTML='';return true;}if(DSH.tab==='best'&&!off('map')){dshTab('map');return true;}if(MP&&(MP.sel||MP.tap||MP.mv)){mpClose();return true;}if(DSH.tab!=='aim'){dshTab('aim');return true;}return false;}
 
 /* ---------- الخريطة ---------- */
 let MAPS=[];
 function mapIn(id,c,z){const B=document.getElementById(id);if(!B)return null;if(off('map')||!window.L){B.style.height='auto';B.innerHTML=OFFMSG;return null;}
   MAPS=MAPS.filter(m=>{if(document.body.contains(m.getContainer()))return true;try{m.remove();}catch(e){}return false;});
   const p=DB.pts[0];if(!c&&!p)z=6;c=c||(p?[p.la,p.lo]:[34.9,38.8]);const m=L.map(id,{zoomControl:true}).setView(c,z||15);MAPS.push(m);
-  let bad=0;L.tileLayer('/map/{z}/{x}/{y}.png',{maxZoom:19,attribution:esc(HUB.mapAt||'© OpenStreetMap')}).on('tileerror',()=>{if(++bad===3)toast('الخريطة بدها نت بأول مرة');}).addTo(m);
+  baseMap(m);
   DB.pts.forEach(x=>L.circleMarker([x.la,x.lo],{radius:6,color:'#fff',weight:2,fillColor:x.k==='l'?'#a855f7':'#2563eb',fillOpacity:1}).bindTooltip(esc(x.n)).addTo(m));
   setTimeout(()=>{try{m.invalidateSize();}catch(e){}},60);return m;}
 function dshPosMap(){const F=$('#cmp_pm');if(F.innerHTML){F.innerHTML='';return;}F.innerHTML='<div id="pm_m" class="map"></div><div class="muted" style="font-size:12.5px">المس مكان الصحن. مفيد لتحضّر وإنت بالبيت.</div>';const m=mapIn('pm_m',dshMe(),14);if(m)m.on('click',e=>{DSH.man=[+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)];dshMoved();});}
 
 /* ---------- الصفحات ---------- */
-const TABS=[['aim','🧭','توجيه'],['path','⛰','الطريق'],['best','🗼','الأبراج'],['job','📒','التركيب'],['more','☰','المزيد']];
+const TABS=[['aim','🧭','توجيه'],['path','⛰','الطريق'],['map','🗺','الخريطة'],['job','📒','التركيب'],['more','☰','المزيد']];
 const OFFMSG='<div class="rec mt">🛠 هالميزة موقفة مؤقتاً للصيانة.</div>';
 const off=k=>!!(HUB.off&&HUB.off.includes(k));
-function dshTab(t){if(t==='path'&&off('path')&&DSH.tab!=='path'){toast('🛠 الطريق موقف مؤقتاً للصيانة');return;}if(DSH.tab!==t)scrollTo(0,0);DSH.tab=t;draw();}
+function dshTab(t){if(t==='path'&&off('path')&&DSH.tab!=='path'){toast('🛠 الطريق موقف مؤقتاً للصيانة');return;}if(t==='map'&&off('map'))t='best';if(DSH.tab!==t)scrollTo(0,0);DSH.tab=t;draw();}
 function draw(){const t=DSH.tab,V=$('#view');DSH.rot={};DSH.tk='';
-  $('#tabs').innerHTML=TABS.map(([k,i,l])=>`<button class="${k===t?'on':''}" onclick="dshTab('${k}')"><em>${i}</em>${l}</button>`).join('');
+  $('#tabs').innerHTML=TABS.map(([k,i,l])=>`<button class="${k===t||k==='map'&&t==='best'?'on':''}" onclick="dshTab('${k}')"><em>${i}</em>${l}</button>`).join('');
+  if(t==='map'&&MP&&$('#mp')){if(!!HUB.sat===!!$('#mp_s')){mpRef();return;}}
+  mpShut();if(t==='map'){V.innerHTML=mapH();mpOpen();mpRef();return;}
   V.innerHTML=(t==='more'?'':topH(t))+`<div id="cmp_body">${t==='aim'?(DB.pts.some(p=>p.k==='t')?dshAimH():''):t==='path'?(off('path')?OFFMSG:dshPathH()):t==='best'?dshBestH():t==='job'?dshJobH():moreH()}</div>`;
   if(t!=='more'){dshFill();dshChips();dshWarn();}
   if(t==='aim'&&$('#cmp_cal')){dshCalBar();dshTiltUi();dshLockUi();}if(t==='path'&&!off('path'))dshPathGo();if(t==='best')ptList();if(t==='job'){dshSig();dshJobs();}
   dshDraw();}
-function topH(t){if(!DB.pts.some(p=>p.k==='t'))return t==='best'?'':`<div class="card"><h2>👋 أهلاً فيك</h2><div>ضيف أول برج، وبعدها البوصلة بتوجّه صحنك عليه وبتحسبلك الطريق والميلان.</div><button class="btn w mt" onclick="ptEdit()">➕ ضيف أول برج</button><button class="btn ghost w mt" onclick="doImport()">📥 عندي ملف أبراج (KML أو CSV)</button></div>`;
+function topH(t){if(!DB.pts.some(p=>p.k==='t'))return t==='best'?'':`<div class="card"><h2>👋 أهلاً فيك</h2><div>ضيف أول برج، وبعدها البوصلة بتوجّه صحنك عليه وبتحسبلك الطريق والميلان.</div><button class="btn w mt" onclick="dshTab('map')">🗺 حدده على الخريطة</button><button class="btn ghost w mt" onclick="ptEdit()">➕ ضيف أول برج</button><button class="btn ghost w mt" onclick="doImport()">📥 عندي ملف أبراج (KML أو CSV)</button></div>`;
   return `<div class="card"><label><span class="muted" style="font-size:12.5px">البرج:</span><select class="ipt" id="cmp_sel" onchange="dshPick(this.value)"></select></label>
     <div class="g2 mt"><button class="btn" id="cmp_go" onclick="dshGo()"></button><button class="btn ghost" id="cmp_pos"></button></div>
     <div id="cmp_pm"></div><div id="cmp_warn"></div></div>`;}
@@ -76,7 +78,7 @@ function dshStop(){DSH.on=false;N.stop();Object.assign(DSH,{hd:null,fs:null,sl:n
 function dshAudio(){if(!DSH.snd)return;try{DSH.ac=DSH.ac||new AudioContext();if(DSH.ac.state==='suspended')DSH.ac.resume();}catch(e){}}
 /* من التطبيق: موقع وأخطاء الموقع */
 function G(la,lo,ac,mock){if(!DSH.on)return;const first=!DSH.pos,f0=dshFar();dshGps(la,lo,ac);const ch=f0!==dshFar()||DSH.ge!=='coarse'&&DSH.ge!==''||DSH.mock!==!!mock;DSH.mock=!!mock;if(DSH.ge!=='coarse')DSH.ge='';if(ch)dshWarn();
-  if(first&&!DSH.man){busy()?dshFill():draw();}else if(DSH.tab==='best')ptList(1);}
+  if(first&&!DSH.man){busy()?dshFill():draw();}else if(DSH.tab==='best')ptList(1);if(DSH.tab==='map')mpLive();}
 function GE(k){DSH.ge=k;dshWarn();}
 const busy=()=>!$('#modal').hidden||(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName));
 function onShow(){hub();theme();}
@@ -84,7 +86,7 @@ function onShow(){hub();theme();}
 /* ---------- 🗼 قائمة الأبراج ---------- */
 let plH='';
 function ptList(live){const B=$('#pl');if(!B)return;const q=($('#pl_q')?$('#pl_q').value:'').trim().toLowerCase();const A=dshTargets(1).filter(x=>!q||x.n.toLowerCase().includes(q));if(dshMe())A.sort((a,b)=>a.dm-b.dm);
-  const h=A.slice(0,100).map(x=>`<div class="row"><div class="nm" onclick="${x.k==='t'?`dshPick('${x.id}');dshTab('aim')`:`ptEdit('${x.id}')`}"><b>${x.ic} ${esc(x.n)}</b><span>${x.dm!=null?`${dshKm(x.dm)} • ${dshDirN(x.br)} ${Math.round(x.br)}°`:x.la.toFixed(5)+', '+x.lo.toFixed(5)}${x.m!=null?' • ارتفاع '+x.m+' م':''}</span></div><button class="btn ghost sm" onclick="ptEdit('${x.id}')">✏️</button></div>`).join('')+(A.length>100?`<div class="muted" style="font-size:12px">أول 100 من ${A.length}، ابحث لتلاقي الباقي.</div>`:'')||`<div class="muted mt">${DB.pts.length?'ما في نتيجة.':'لسا ما ضفت أي برج.'}</div>`;
+  const h=A.slice(0,100).map(x=>`<div class="row"><div class="nm" onclick="${x.k==='t'?`dshPick('${x.id}');dshTab('aim')`:`ptEdit('${x.id}')`}"><b>${x.ic} ${esc(x.n)}</b><span>${x.dm!=null?`${dshKm(x.dm)} • ${dshDirN(x.br)} ${Math.round(x.br)}°`:x.la.toFixed(5)+', '+x.lo.toFixed(5)}${x.m!=null?' • ارتفاع '+x.m+' م':''}</span></div>${off('map')?'':`<button class="btn ghost sm" onclick="mpGo('${x.id}')">🗺</button>`}<button class="btn ghost sm" onclick="ptEdit('${x.id}')">✏️</button></div>`).join('')+(A.length>100?`<div class="muted" style="font-size:12px">أول 100 من ${A.length}، ابحث لتلاقي الباقي.</div>`:'')||`<div class="muted mt">${DB.pts.length?'ما في نتيجة.':'لسا ما ضفت أي برج.'}</div>`;
   if(live&&h===plH&&B.innerHTML)return;plH=h;B.innerHTML=h;}
 let PE=null;
 function ptEdit(id,pre){const p=id?dshH(id):{};PE={id:id||null,la:p.la,lo:p.lo,...(pre||{})};const A=PR.adv;
@@ -97,7 +99,7 @@ function ptEdit(id,pre){const p=id?dshH(id):{};PE={id:id||null,la:p.la,lo:p.lo,.
     <label class="inl"><span>عرض البث (درجة)</span><input class="ipt" id="pe_bw" inputmode="decimal" value="${p.bw!=null?p.bw:''}" placeholder="90"></label>
     <label><span>ملاحظة</span><input class="ipt" id="pe_nt" maxlength="200" value="${esc(p.nt||'')}"></label>`:''}
     <button class="btn" onclick="peSave()">💾 احفظ</button>${id?`<button class="btn red" onclick="peDel()">🗑 احذف البرج</button>`:''}<div id="pe_e" style="color:var(--bad)"></div></div>`,()=>{PE=null;});
-  PE.k=p.k||'t';peK();peShow();}
+  PE.k=p.k||pre&&pre.k||'t';peK();peShow();}
 function peK(){$('#pe_kt').className=PE.k==='t'?'on':'';$('#pe_kl').className=PE.k==='l'?'on':'';}
 function peShow(){const e=$('#pe_p');if(e)e.innerHTML=PE.la!=null?`✅ <bdi dir="ltr">${PE.la.toFixed(6)}, ${PE.lo.toFixed(6)}</bdi>`:'<span class="muted" style="font-weight:400">لسا ما حددت الموقع</span>';}
 function peSet(p){if(!PE)return;PE.la=+p[0].toFixed(7);PE.lo=+p[1].toFixed(7);peShow();}
@@ -107,7 +109,7 @@ function pePaste(){const v=$('#pe_l').value.trim(),e=$('#pe_e');e.textContent=''
 function peSave(){const e=$('#pe_e'),n=$('#pe_n').value.trim(),v=(id,a,b)=>{const x=$('#'+id);return x?dshNum(x.value,a,b):undefined;},m=v('pe_m',0,300),dr=v('pe_dr',0,360),bw=v('pe_bw',1,360);
   if(!n){e.textContent='اكتب اسم البرج';return;}if(PE.la==null){e.textContent='حدد موقع البرج';return;}if([m,dr,bw].some(Number.isNaN)){e.textContent='في رقم مو صحيح';return;}
   const old=PE.id?dshH(PE.id):{id:uid()},o=Object.assign({},old,{n,la:PE.la,lo:PE.lo,k:PE.k});for(const[k,x]of[['m',m],['dr',dr],['bw',bw]])if(x!==undefined){if(x==null)delete o[k];else o[k]=x;}const nt=$('#pe_nt');if(nt)o.nt=nt.value.trim();
-  const c=cleanPt(o);if(PE.id)DB.pts=DB.pts.map(p=>p.id===PE.id?c:p);else{DB.pts.push(c);if(c.k==='t')DSH.sel=c.id;}if(!save())return;dshSave();DSH.path=null;DSH.pk='';closeSheet();draw();toast('✅ انحفظ '+c.n);}
+  const c=cleanPt(o);if(PE.id)DB.pts=DB.pts.map(p=>p.id===PE.id?c:p);else{DB.pts.push(c);if(c.k==='t')DSH.sel=c.id;}if(!save())return;dshSave();DSH.path=null;DSH.pk='';closeSheet();if(MP){MP.tap=null;MP.sel=c.id;}draw();toast('✅ انحفظ '+c.n);}
 async function peDel(){const id=PE.id,n=dshH(id).n;if(!await ask(`حذف «${n}»؟\nسجل التركيب ما بينحذف.`,'🗑 احذف'))return;DB.pts=DB.pts.filter(p=>p.id!==id);save();draw();}
 
 /* ---------- قراءة المواقع (رابط، إحداثيات، درجات ودقائق) ---------- */
@@ -143,7 +145,7 @@ async function fileDone(k,t){if(!k)return;if(k==='saved'){toast('✅ انحفظ 
     if(!await ask(`لقيت ${add.length} برج جديد${nj.length?` و${nj.length} تركيب`:''}${d.pts.length-add.length?`، و${d.pts.length-add.length} موجودين من قبل`:''}.\nبضيفهم على اللي عندك؟`,'📥 ضيفهم'))return;
     // تركيب بيشير لبرج موجود عندنا باسم ومكان نفسه
     const mp={};d.pts.forEach(p=>{const x=!has.has(p.id)&&near(p);if(x)mp[p.id]=x.id;});nj.forEach(j=>{if(mp[j.tid])j.tid=mp[j.tid];});
-    DB.pts.push(...add);DB.jobs=DB.jobs.concat(nj).sort((a,b)=>b.t-a.t);DB.obs.push(...no);if(save())toast(`✅ انضاف ${add.length} برج`);draw();
+    DB.pts.push(...add);DB.jobs=DB.jobs.concat(nj).sort((a,b)=>b.t-a.t);DB.obs.push(...no);if(save())toast(`✅ انضاف ${add.length} برج`);if(add.length&&!off('map')&&(DSH.tab==='best'||DSH.tab==='map'||DSH.tab==='aim')){mpFit=true;dshTab('map');}else draw();
   }catch(e){toast('❌ '+(typeof e==='string'?e:'ما قدرت أقرأ الملف'));}}
 
 /* ---------- ☰ المزيد ---------- */
@@ -156,11 +158,11 @@ function moreH(){const t=DB.pts.filter(p=>p.k==='t').length,u=upd();return `<div
   <div class="card"><h2>🗺 الخرائط المحفوظة</h2><div class="muted" style="font-size:13px" id="mr_m">${(N.used()/1048576).toFixed(1)} ميغا</div><button class="btn ghost w mt" onclick="wipeM()">🧹 امسحها</button></div>
   <div class="card"><h2>❓ كيف بستعملها؟</h2><button class="btn ghost w" onclick="guide()">📖 الشرح خطوة خطوة</button></div>
   <div class="card"><h2>📝 بلّغ عن مشكلة أو اقتراح</h2><textarea class="ipt" id="fb_t" rows="3" maxlength="600" placeholder="اكتب شو صار معك"></textarea><button class="btn ghost w mt" onclick="fbSend()">📨 ابعت</button></div>
-  <div class="card"><h2>🔒 الخصوصية</h2><div style="font-size:13.5px"><b>بيضل بموبايلك:</b> أبراجك، ومواقعك، وسجل التركيب.<br><b>بينبعت للمطوّر:</b> رقم عشوائي للتنصيب، ونوع الموبايل، ونسخة أندرويد والتطبيق، وتفاصيل العطل إذا صار. بلا أي موقع.<br><b>الخرائط:</b> بتنجلب من OpenStreetMap وAmazon، فبيوصلهم طلب قطع المنطقة اللي عم تشوفها.</div></div>
+  <div class="card"><h2>🔒 الخصوصية</h2><div style="font-size:13.5px"><b>بيضل بموبايلك:</b> أبراجك، ومواقعك، وسجل التركيب.<br><b>بينبعت للمطوّر:</b> رقم عشوائي للتنصيب، ونوع الموبايل، ونسخة أندرويد والتطبيق، وتفاصيل العطل إذا صار. بلا أي موقع.<br><b>الخرائط:</b> بتنجلب من OpenStreetMap وEsri وAmazon، فبيوصلهم طلب قطع المنطقة اللي عم تشوفها.</div></div>
   ${DEV?`<div class="card"><h2>🛠 المطوّر</h2><button class="btn w" onclick="N.open(API+'/admin')">📊 لوحة الإدارة</button><button class="btn ghost w mt" onclick="DEV='';N.save('dev','');hub(1);draw()">خروج من وضع المطوّر</button></div>`:''}
   <div class="muted" style="text-align:center;font-size:12px;padding:6px" onclick="devTap()">بوصلة الفني ${esc(INFO.ver)}<br>الخرائط © OpenStreetMap • الارتفاعات Terrain Tiles (Mapzen/AWS) • Leaflet</div>`;}
 async function wipeM(){if(!await ask('مسح الخرائط والارتفاعات المحفوظة؟ بترجع تنزل لحالها وقت يكون في نت.','🧹 امسح'))return;N.wipeMaps();DSH.dem={};draw();}
-function guide(){sheet('📖 كيف بستعملها؟','<div style="font-size:14.5px;line-height:1.9"><b>🏠 قبل ما تطلع</b><br>1. ضيف البرج من 🗼 الأبراج، بالخريطة أو بلصق الموقع.<br>2. من ⛰ الطريق اكتب ارتفاع الصحنين، وشوف إذا مكشوف.<br>3. اضغط «⬇️ حضّر الموقع» ليشتغل بلا نت.<br><br><b>🪜 عالسطح</b><br>4. إذا كنت حاطط موقعك من الخريطة، اضغط «📍 ارجع للـ GPS». وبعدها «▶️ شغّل».<br>5. ابعد متر عن الصحن والحديد، و<b>عاير</b> على شي شايفه بعينك. هي أهم خطوة.<br>6. خلّي الموبايل مسطّح ولف لحتى يصير السهم أخضر، واضغط «📌 ثبّت القراءة».<br>7. اضبط الميلان من «📱 الميزان».<br><br><b>📶 الآخر</b><br>8. حرّك الصحن شوي شوي على أقوى إشارة، واكتبها بـ 📒 التركيب لتعرف إذا التوجيه صح.<br><br><span class="muted">البوصلة بتقرّبك، والضبط الأخير دايماً عالإشارة.</span></div>');}
+function guide(){sheet('📖 كيف بستعملها؟','<div style="font-size:14.5px;line-height:1.9"><b>🏠 قبل ما تطلع</b><br>1. من 🗺 الخريطة المس مكان البرج واختار «🗼 برج رئيسي»، أو جيب أبراجك من ملف. وبعدها «🔗 اربط عليه».<br>2. من ⛰ الطريق اكتب ارتفاع الصحنين، وشوف إذا مكشوف.<br>3. اضغط «⬇️ حضّر الموقع» ليشتغل بلا نت.<br><br><b>🪜 عالسطح</b><br>4. إذا كنت حاطط موقعك من الخريطة، اضغط «📍 ارجع للـ GPS». وبعدها «▶️ شغّل».<br>5. ابعد متر عن الصحن والحديد، و<b>عاير</b> على شي شايفه بعينك. هي أهم خطوة.<br>6. خلّي الموبايل مسطّح ولف لحتى يصير السهم أخضر، واضغط «📌 ثبّت القراءة».<br>7. اضبط الميلان من «📱 الميزان».<br><br><b>📶 الآخر</b><br>8. حرّك الصحن شوي شوي على أقوى إشارة، واكتبها بـ 📒 التركيب لتعرف إذا التوجيه صح.<br><br><span class="muted">البوصلة بتقرّبك، والضبط الأخير دايماً عالإشارة.</span></div>');}
 function showNews(){sheet('✨ ما الجديد',NEWS.map(n=>`<div style="margin-bottom:12px"><b>📌 ${esc(n.v)}</b> <span class="muted" style="font-size:12px">${esc(n.t)}</span>${(n.u.length?n.u:['تحسينات في الأداء والاستقرار']).map(x=>`<div>${esc(x)}</div>`).join('')}${DEV&&n.d.length?`<div class="rec mt"><b>🔧 للمطوّر</b>${n.d.map(x=>`<div style="font-size:13px">• ${esc(x)}</div>`).join('')}</div>`:''}</div>`).join(''));}
 let taps=0,tapT=0;function devTap(){clearTimeout(tapT);tapT=setTimeout(()=>{taps=0;},1500);if(++taps<7||DEV)return;taps=0;sheet('🛠 وضع المطوّر','<input class="ipt" id="dv_k" type="password" placeholder="كلمة سر الإدارة"><button class="btn w mt" onclick="devIn()">دخول</button><div id="dv_e" class="mt" style="color:var(--bad)"></div>');}
 async function devIn(){const e=$('#dv_e'),k=$('#dv_k').value;e.textContent='⏳ …';try{const r=await req('/a/login',{key:k});if(!r.tok)throw r.err||'كلمة السر غلط';DEV=r.tok;N.save('dev',DEV);closeSheet();hub(1);draw();toast('✅ أهلاً مطوّر');}catch(x){e.textContent=typeof x==='string'?x:'ما قدرت أوصل للسيرفر';}}
@@ -171,8 +173,8 @@ let HUB=parse(N.load('hub'),{}),DEV=N.load('dev')||'',hubAt=0,hubBusy=false,LIVE
 const dev1=()=>((INFO.brand||'')+' '+(INFO.model||'')).trim().slice(0,50);
 async function req(p,b){if(!API)throw 'النسخة التجريبية بلا سيرفر';const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(API+p,{method:b?'POST':'GET',headers:Object.assign({},b?{'content-type':'application/json'}:{},DEV?{'x-tok':DEV}:{}),body:b?JSON.stringify(b):undefined,signal:c.signal,cache:'no-store'});const j=await r.json();if(r.status>=500)throw 'السيرفر مشغول';return j;}finally{clearTimeout(t);}}
 async function hub(man){if(!API){if(man)toast('النسخة التجريبية بلا سيرفر');return;}if(hubBusy||(!man&&Date.now()-hubAt<3600e3))return;hubBusy=true;if(man)toast('⏳ عم أفحص…');
-  try{const j=await req('/c?code='+INFO.code);if(!j||!j.ok)throw 0;hubAt=Date.now();LIVE=true;if(DEV&&j.dev===false){DEV='';N.save('dev','');}const o=JSON.stringify([HUB.off,HUB.pub,HUB.test,HUB.ann,HUB.min]);HUB=Object.assign(j,{t:Date.now(),ping:HUB.ping,map0:HUB.map0});
-    if((HUB.map||'')!==(HUB.map0||'')){N.map(HUB.map||'');HUB.map0=HUB.map||'';}N.save('hub',JSON.stringify(HUB));bars();force();if(man||(o!==JSON.stringify([HUB.off,HUB.pub,HUB.test,HUB.ann,HUB.min])&&!busy()))draw();if(man)toast(upd()?'⬆️ في نسخة جديدة':'✅ عندك آخر نسخة');
+  try{const j=await req('/c?code='+INFO.code);if(!j||!j.ok)throw 0;hubAt=Date.now();LIVE=true;if(DEV&&j.dev===false){DEV='';N.save('dev','');}const o=JSON.stringify([HUB.off,HUB.pub,HUB.test,HUB.ann,HUB.min,!!HUB.sat]);HUB=Object.assign(j,{t:Date.now(),ping:HUB.ping,map0:HUB.map0,sat0:HUB.sat0});
+    if((HUB.map||'')!==(HUB.map0||'')){N.map(HUB.map||'');HUB.map0=HUB.map||'';}const su=HUB.sat&&HUB.sat.u||'';if(su!==(HUB.sat0||'')){N.sat(su);HUB.sat0=su;}N.save('hub',JSON.stringify(HUB));bars();force();if(man||(o!==JSON.stringify([HUB.off,HUB.pub,HUB.test,HUB.ann,HUB.min,!!HUB.sat])&&!busy()))draw();if(man)toast(upd()?'⬆️ في نسخة جديدة':'✅ عندك آخر نسخة');
     const day=new Date().toISOString().slice(0,10);if(HUB.ping!==day){const r=await req('/ping',{id:INFO.id,code:INFO.code,ver:INFO.ver,brand:INFO.brand,model:INFO.model,sdk:INFO.sdk});if(r.ok){HUB.ping=day;N.save('hub',JSON.stringify(HUB));}}
     flush();
   }catch(e){if(man)toast('ما قدرت أوصل للسيرفر، تأكد من النت');}finally{hubBusy=false;}}
@@ -180,7 +182,7 @@ async function hub(man){if(!API){if(man)toast('النسخة التجريبية �
 function upd(){const u=DEV&&HUB.test&&(!HUB.pub||HUB.test.code>HUB.pub.code)?HUB.test:HUB.pub;return u&&u.code>INFO.code?u:null;}
 function bars(){const u=upd(),B=$('#bars');let h='';if(u&&!(HUB.min>INFO.code)&&Date.now()-(PR.later||0)>864e5)h+=`<div class="rec"><b>⬆️ نسختك ${esc(INFO.ver)} • متوفر ${esc(u.ver)}</b>${u===HUB.test?' (تجريبية)':''}<div class="g2 mt"><button class="btn sm" onclick="updGo()">حدّث الآن</button><button class="btn ghost sm" onclick="PR.later=Date.now();savePr();bars()">لاحقاً</button></div></div>`;
   if(HUB.min>INFO.code&&$('#block').hidden)h+=`<div class="rec bad"><b>⚠️ نسختك قديمة ولازم تتحدّث</b> أول ما يصير عندك نت.${u?'<button class="btn sm w mt" onclick="updGo()">⬇️ حدّث الآن</button>':''}</div>`;
-  if(HUB.msg)h+=`<div class="rec">${esc(HUB.msg)}</div>`;B.innerHTML=h;const n=(HUB.ann||[]).filter(a=>a.id>(PR.seen||0)).length,e=$('#h_n');e.hidden=!n;e.textContent=n;}
+  if(HUB.msg)h+=`<div class="rec">${esc(HUB.msg)}</div>`;B.innerHTML=h;const n=(HUB.ann||[]).filter(a=>a.id>(PR.seen||0)).length,e=$('#h_n');e.hidden=!n;e.textContent=n;mpTop();}
 /* تحديث إجباري: بيوقف التطبيق بس إذا السيرفر جاوب هلق والتحديث موجود، حتى ما ينقطع فني عالسطح بلا نت */
 function force(){const u=upd(),B=$('#block');if(!(HUB.min>INFO.code)||!LIVE||!u||!N.online()){B.hidden=true;return;}
   B.innerHTML=`<div><div style="font-size:52px">⬆️</div><h2>لازم تحدّث التطبيق</h2><div class="muted">نسختك ${esc(INFO.ver)} وقفت، والجديدة ${esc(u.ver)}. أبراجك وسجلك بيضلوا متل ما هن.</div><button class="btn w mt" id="bl_b" onclick="updGo()">⬇️ حدّث الآن</button><div class="pbar" id="bl_p" hidden><i></i></div><div id="bl_e" class="mt" style="color:var(--bad)"></div></div>`;B.hidden=false;}
@@ -207,6 +209,6 @@ function theme(){const d=PR.theme==='auto'?N.dark():PR.theme==='dark';document.d
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
 function dateH(){const d=new Date();$('#h_d').textContent=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][d.getDay()]+' '+d.getDate()+' '+['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'][d.getMonth()];}
 (()=>{const c=N.crash();if(c)logErr('JAVA '+c.split('\n').slice(0,2).join(' '),c);theme();dateH();bars();draw();
-  setInterval(()=>{dshDraw();if(DSH.lv)dshLevel();},100);setInterval(dateH,60000);
+  setInterval(()=>{dshDraw();mpTick();if(DSH.lv)dshLevel();},100);setInterval(dateH,60000);
   if(PR.ver&&PR.ver!==INFO.ver)setTimeout(()=>{if(!busy())showNews();},600);if(PR.ver!==INFO.ver){PR.ver=INFO.ver;savePr();}
   N.ready();hub();setInterval(()=>hub(),1800e3);})();

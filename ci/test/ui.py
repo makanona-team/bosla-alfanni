@@ -9,12 +9,15 @@ LF='''window.L=new Proxy({},{get:(t,k)=>(...a)=>{const o=new Proxy({},{get:(_,m)
 def tile(x,y):
     n=4096;im=np.zeros((256,256,3),np.uint8);lon=(x+(np.arange(256)+.5)/256)/n*360-180
     h=200+60*np.exp(-((lon-40.18)/.004)**2);v=h+32768;A=np.floor(v/256);G=np.floor(v-A*256);im[:,:,0]=A;im[:,:,1]=G;im[:,:,2]=np.floor((v-np.floor(v))*256);b=io.BytesIO();Image.fromarray(im).save(b,'PNG');return b.getvalue()
-NET={'on':True};HUB={'ok':True,'pub':None,'min':0,'off':[],'msg':'','map':'','mapAt':'','ann':[],'dev':False};SEEN=[]
+NET={'on':True};SAT=[];SATF={'off':False};HUB={'ok':True,'pub':None,'min':0,'off':[],'msg':'','map':'','mapAt':'','ann':[],'dev':False};SEEN=[]
 def app(r):
     p=r.request.url[len(BASE):].split('?')[0] or 'index.html'
     if p.startswith('dem/'):
         if not NET['on'] : return r.fulfill(status=404,body='')
         _,x,y=p.split('/');return r.fulfill(status=200,content_type='image/png',body=tile(int(x),int(y[:-4])))
+    if p.startswith('sat/'):
+        SAT.append(int(p.split('/')[1]))
+        return r.fulfill(status=404,body='') if SATF['off'] or int(p.split('/')[1])>17 else r.fulfill(status=200,content_type='image/png',body=tile(2,2))
     if p.startswith('map/'):return r.fulfill(status=200,content_type='image/png',body=tile(1,1))
     if p.startswith('leaflet') and not REAL:return r.fulfill(status=200,content_type='text/javascript' if p.endswith('js') else 'text/css',body=LF if p.endswith('js') else '')
     r.fulfill(status=200,content_type=mimetypes.guess_type(p)[0] or 'text/plain',body=open(R+'/'+p,'rb').read())
@@ -27,7 +30,7 @@ def api(r):
     if p=='/c' and r.request.headers.get('x-tok'):o['dev']=True
     r.fulfill(status=200,headers=h,content_type='application/json',body=json.dumps(o))
 BR='''const ST=k=>'n_'+k;window.LOG=[];window.N={info:()=>JSON.stringify({ver:'1.0',code:100,api:'https://hub.test',id:'a'.repeat(32),brand:'samsung',model:'S23',sdk:34,mag:true}),ready(){},start(){LOG.push('start');},stop(){LOG.push('stop');},settings(w){LOG.push('set '+w);},
-load:k=>localStorage.getItem(ST(k))||'',save:(k,v)=>{localStorage.setItem(ST(k),v);return true;},crash:()=>'',online:()=>true,hasDem:()=>false,used:()=>3e6,wipeMaps(){},map(u){LOG.push('map '+u);},vibrate(){},share(t){LOG.push('share '+t);},copy(){},open(u){LOG.push('open '+u);},exportFile(n,m,t){LOG.push(n);window.XF=t;},importFile(){LOG.push('import');},resolve(u){LOG.push('res '+u);setTimeout(()=>gotLink(u.includes('bad')?'':'https://www.google.com/maps/place/x/@35.1,40.1,17z/data=!3m1!8m2!3d35.3601!4d40.1412'),50);},bars(){},dark:()=>true,update(u,s){LOG.push('upd '+u);}};
+load:k=>localStorage.getItem(ST(k))||'',save:(k,v)=>{localStorage.setItem(ST(k),v);return true;},crash:()=>'',online:()=>true,hasDem:()=>false,used:()=>3e6,wipeMaps(){},map(u){LOG.push('map '+u);},sat(u){LOG.push('sat '+u);},vibrate(){},share(t){LOG.push('share '+t);},copy(){},open(u){LOG.push('open '+u);},exportFile(n,m,t){LOG.push(n);window.XF=t;},importFile(){LOG.push('import');},resolve(u){LOG.push('res '+u);setTimeout(()=>gotLink(u.includes('bad')?'':'https://www.google.com/maps/place/x/@35.1,40.1,17z/data=!3m1!8m2!3d35.3601!4d40.1412'),50);},bars(){},dark:()=>true,update(u,s){LOG.push('upd '+u);}};
 window.run=(hd,pt,ns,mg)=>{clearInterval(window.iv);window.iv=setInterval(()=>{const D=Math.PI/180,h=(hd+(Math.random()+Math.random()-1)*ns)*D,p=pt*D;S(Math.sin(h)*Math.cos(p),Math.cos(h)*Math.cos(p),Math.sin(p),Math.sin(h)*Math.sin(p),Math.cos(h)*Math.sin(p),-Math.cos(p),3,mg||dshFld()&&dshFld().f||47);},40);};'''
 bad=[];errs=[]
 def ok(n,c,x=''):
@@ -75,9 +78,18 @@ with sync_playwright() as p:
     g.fill('#ob_h','40');g.fill('#ob_n','بناية');g.click('text=💾 احفظ العائق');w(500);ok('عائق',J('DB.obs.length')==1 and 'بناية' in T('#pt_ob'));g.click('#pt_ob button >> nth=0');g.click('#ask_y');w(300);ok('حذف عائق',J('DB.obs.length')==0)
     g.click('#pt_pr');w(1500);ok('تحضير','✅' in T('#pt_pr'),T('#pt_pr'))
     # الأبراج
-    g.click('#tabs button >> nth=2');w(300);g.click('#bs_b');w(1500);ok('أحسن برج','🏆 شمالي' in T('#bs_o'),T('#bs_o'));g.screenshot(path=O+'/3.png',full_page=True)
+    # الخريطة
+    g.click('#tabs button >> nth=2');w(900);ok('الخريطة فتحت',g.is_visible('#mp_m') and J("document.querySelectorAll('#mp_m img.leaflet-tile-loaded').length>3"));J("mpLink(DB.pts[1].id)");w(900);ok('ربط',J("DSH.sel===DB.pts[1].id") and 'مكشوف' in T('#mp_b'),T('#mp_b'));g.screenshot(path=O+'/m1.png')
+    J("mpLink(DB.pts[0].id)");w(900);ok('مسكّر عالخريطة','مسكّر' in T('#mp_b') and J("[...document.querySelectorAll('#mp_m path')].some(e=>e.getAttribute('stroke')==='#dc2626')"),T('#mp_b'))
+    ok('نقطتي واتجاهي',J("MP.cone&&MP.cone.style.display!=='none'&&/rotate/.test(MP.cone.style.transform)"),J("MP.cone&&MP.cone.style.transform"))
+    g.click('#mp_me');w(600);ok('موقعي',J("MP.m.getZoom()>=17&&MP.m.distance(MP.m.getCenter(),DSH.pos)<3&&MP.follow"));J('mpClose()');w(200);n0=J('DB.pts.length');g.mouse.click(120,420);w(300);ok('لمسة على الخريطة','شو في هون' in T('#mp_b'),T('#mp_b'));g.screenshot(path=O+'/m2.png')
+    q=J('MP.tap');g.click('text=🗼 برج رئيسي');g.fill('#pe_n','من الخريطة');g.click("#modal button:text-is('💾 احفظ')");w(400);ok('برج من الخريطة',J('DB.pts.length')==n0+1 and abs(J('DB.pts[DB.pts.length-1].la')-q[0])<1e-6 and 'من الخريطة' in T('#mp_b') and J("document.querySelectorAll('.mk').length>0"))
+    g.click('text=↔️ انقله');g.mouse.click(250,300);w(200);g.click('#ask_y');w(300);ok('نقل برج',abs(J('DB.pts[DB.pts.length-1].la')-q[0])>1e-5 and J('DSH.tab')=='map');J("MP.mv=null;DB.pts.pop();save();draw()")
+    J('mpClose()');g.mouse.click(120,420);w(200);g.click('text=📌 صحني هون');w(300);ok('صحني من الخريطة',J('!!DSH.man'));J('DSH.man=null;dshMoved();mpClose()');g.mouse.click(200,450);w(200);g.click('text=🌳 عائق');g.fill('#ob_h','9');g.click('text=💾 احفظ العائق');w(300);ok('عائق من الخريطة',J('DB.obs.length')==1);J('DB.obs=[];save();draw()')
+    ok('زر القمر مخفي بلا مفتاح',J("!$('#mp_s')"));HUB['sat']={'u':'https://x.test/{z}/{y}/{x}?token=k'};J('hub(1)');w(700);ok('زر القمر ظهر',g.is_visible('#mp_s') and J("LOG.some(x=>x.startsWith('sat https'))"));J('MP.m.setView([35.33,40.15],18)');g.click('#mp_s');w(1500);ok('قمر + تكبير بلا صور',17 in SAT and J("MP.m._base.options.maxNativeZoom")==17 and J("document.querySelectorAll('#mp_m img.leaflet-tile-loaded').length>3"),sorted(set(SAT)));ok('حقوق Esri','Powered by Esri' in T('#mp_m .leaflet-control-attribution'));SATF['off']=True;J('MP.m.setView([35.5,40.4],14)');w(1200);ok('رجع للشوارع إذا القمر وقف',J('satBad') and 'OpenStreetMap' in T('#mp_m .leaflet-control-attribution'));SATF['off']=False;J('PR.sat=false;savePr()');HUB['sat']=None
+    J("mpClose();goBack()");ok('رجوع من الخريطة',J("DSH.tab==='aim'&&MP===null"));J("dshTab('best')");w(300);g.click('#bs_b');w(1500);ok('أحسن برج','🏆 شمالي' in T('#bs_o'),T('#bs_o'));g.screenshot(path=O+'/3.png',full_page=True)
     kml='<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>K1</name><Point><coordinates>40.3,35.4,0</coordinates></Point></Placemark><Placemark><name>خط</name><LineString><coordinates>1,2</coordinates></LineString></Placemark></Document></kml>'
-    J("t=>{fileDone('open',t)}",kml);w(300);ok('KML','1 برج جديد' in T('#modal'));g.click('#ask_y');w(200);ok('انضاف KML',J("DB.pts.some(p=>p.n==='K1'&&p.la===35.4&&p.lo===40.3)"))
+    J("t=>{fileDone('open',t)}",kml);w(300);ok('KML','1 برج جديد' in T('#modal'));g.click('#ask_y');w(200);w(300);ok('الملف طلع عالخريطة',J("DSH.tab==='map'&&document.querySelectorAll('.mk').length>=3"));g.screenshot(path=O+'/m3.png');ok('انضاف KML',J("DB.pts.some(p=>p.n==='K1'&&p.la===35.4&&p.lo===40.3)"))
     J("t=>{fileDone('open',t)}",'\ufeffالاسم;العرض;الطول;الارتفاع\n"ج;1";35,41;40,31;٢٠\nخربان;x;y;1');w(300);g.click('#ask_y');w(200);ok('CSV أوروبي عربي',J("DB.pts.some(p=>p.n==='ج;1'&&p.la===35.41&&p.m===20)"),J('DB.pts.length'))
     J("t=>{fileDone('open',t)}",'%PDF-1.4 xxx');w(200);ok('ملف غريب','❌' in T('#toast'),T('#toast'))
     # التركيب
@@ -97,6 +109,6 @@ with sync_playwright() as p:
     J("dshTab('more')");[J('devTap()') for _ in range(7)];g.fill('#dv_k','k');g.click("button:text-is('دخول')");w(600);ok('مطوّر','مطوّر' in T('#view') and J("DEV")=='T')
     J("localStorage.setItem('n_db','{خربان')");g.reload();w(600);ok('ملف معطوب ما بيضيع',J("localStorage.getItem('n_dbbad')")=='{خربان')
     J("DB.pts=[{id:'aaaa1',n:'برج باسم طويل كتير كتير كتير لنشوف',k:'t',la:35.33,lo:40.2}];save();draw()");g.set_viewport_size({'width':340,'height':700})
-    for t in ['aim','path','best','job','more']:J(f"dshTab('{t}')");w(400);ok('عرض 340 '+t,J('document.documentElement.scrollWidth')<=340)
+    for t in ['aim','path','map','best','job','more']:J(f"dshTab('{t}')");w(400);ok('عرض 340 '+t,J('document.documentElement.scrollWidth')<=340)
     ok('بلا أخطاء',not errs,errs[:4]);b.close()
 print('فشل:',bad) if bad else print('كل الفحوص نجحت');sys.exit(1 if bad else 0)

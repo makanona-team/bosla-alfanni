@@ -5,6 +5,7 @@ import ADMIN from './admin.html';
 import HOME from './home.html';
 
 const enc = new TextEncoder();
+const SAT = 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=';
 const FEAT = ['sun', 'map', 'best', 'path', 'sig', 'imp', 'beep'];
 const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type,x-tok', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...H, 'content-type': 'application/json; charset=utf-8' } });
@@ -53,7 +54,7 @@ export default {
           if (r.tg) await tg(env, r.tg); delete r.tg; return J(r, r.err ? 429 : 200);
         }
         if (p === '/ci/build') { if (!await same(q.headers.get('x-key'), env.CI_KEY)) return J({ err: 'key' }, 403); mem = null; return J(await db().build(await body(q, 60000))); }
-        if (p.startsWith('/a/')) { if (!adm) return J({ err: 'login' }, 403); const f = p.slice(3); if (!/^(state|publish|min|off|msg|map|annAdd|annDel|crDel|crFix|fbDel)$/.test(f)) return J({ err: '404' }, 404); const r = await db()['a_' + f](await body(q)); mem = null; return J(r); }
+        if (p.startsWith('/a/')) { if (!adm) return J({ err: 'login' }, 403); const f = p.slice(3); if (!/^(state|publish|min|off|msg|map|sat|annAdd|annDel|crDel|crFix|fbDel)$/.test(f)) return J({ err: '404' }, 404); const r = await db()['a_' + f](await body(q)); mem = null; return J(r); }
       }
       return J({ err: '404' }, 404);
     } catch (e) { return J({ err: e === 'big' || e === 'bad' || e instanceof SyntaxError ? 'bad' : 'server' }, e === 'big' || e === 'bad' || e instanceof SyntaxError ? 400 : 500); }
@@ -93,7 +94,7 @@ export class Hub extends DurableObject {
   bld(code) { const r = code ? this.one('SELECT ver,code,url,sha,size,notes,dev FROM builds WHERE code=?', code) : null; return r || null; }
   cfg() {
     const b = this.bld(this.get('pub', 0)), t = this.one('SELECT ver,code,url,sha,size,notes,dev FROM builds ORDER BY code DESC LIMIT 1') || null; if (b) delete b.dev;
-    return { pub: { pub: b, min: this.get('min', 0), off: this.get('off', []), msg: this.get('msg', ''), map: this.get('map', {}).u || '', mapAt: this.get('map', {}).a || '', ann: this.all('SELECT id,t,title,body FROM ann ORDER BY id DESC LIMIT 20') }, test: t };
+    return { pub: { pub: b, min: this.get('min', 0), off: this.get('off', []), msg: this.get('msg', ''), map: this.get('map', {}).u || '', mapAt: this.get('map', {}).a || '', sat: this.get('sat', {}).k ? { u: SAT + encodeURIComponent(this.get('sat', {}).k) } : null, ann: this.all('SELECT id,t,title,body FROM ann ORDER BY id DESC LIMIT 20') }, test: t };
   }
   dl() { const b = this.bld(this.get('pub', 0)); if (!b) return null; this.inc('dl'); return b.url; }
   tryIp(h) { const n = Date.now(); this.q.exec('DELETE FROM ip WHERE t<?', n - 9e5); const r = this.one('SELECT n FROM ip WHERE h=?', h); if (r && r.n >= 8) return false; this.q.exec('INSERT INTO ip VALUES(?,1,?) ON CONFLICT(h) DO UPDATE SET n=n+1', h, n); return true; }
@@ -122,13 +123,20 @@ export class Hub extends DurableObject {
   /* ===== الإدارة ===== */
   a_state() {
     const n = Date.now(), g = (c, l = 12) => this.all(`SELECT ${c} k,COUNT(*) n FROM dev GROUP BY 1 ORDER BY 2 DESC LIMIT ${l}`), s = this.one('SELECT COUNT(*) all_,SUM(last>?) d1,SUM(last>?) d7,SUM(last>?) d30 FROM dev', n - 864e5, n - 7 * 864e5, n - 30 * 864e5), min = this.get('min', 0);
-    return { ok: true, pub: this.get('pub', 0), min, off: this.get('off', []), msg: this.get('msg', ''), map: this.get('map', {}), feat: FEAT, builds: this.all('SELECT code,ver,url,size,notes,dev,t FROM builds ORDER BY code DESC LIMIT 20'), st: { ...s, old: this.one('SELECT COUNT(*) n FROM dev WHERE code<? AND last>?', min, n - 30 * 864e5).n, dl: this.one('SELECT COALESCE(SUM(dl),0) n FROM days').n }, vers: g('ver'), models: g('model'), sdks: g('sdk'), days: this.all('SELECT * FROM days ORDER BY d DESC LIMIT 30').reverse(), crash: this.all('SELECT * FROM crash ORDER BY last DESC LIMIT 60'), ann: this.all('SELECT * FROM ann ORDER BY id DESC LIMIT 50'), fb: this.all('SELECT * FROM fb ORDER BY id DESC LIMIT 60') };
+    return { ok: true, pub: this.get('pub', 0), min, off: this.get('off', []), msg: this.get('msg', ''), map: this.get('map', {}), sat: { t: this.get('sat', {}).t || 0 }, feat: FEAT, builds: this.all('SELECT code,ver,url,size,notes,dev,t FROM builds ORDER BY code DESC LIMIT 20'), st: { ...s, old: this.one('SELECT COUNT(*) n FROM dev WHERE code<? AND last>?', min, n - 30 * 864e5).n, dl: this.one('SELECT COALESCE(SUM(dl),0) n FROM days').n }, vers: g('ver'), models: g('model'), sdks: g('sdk'), days: this.all('SELECT * FROM days ORDER BY d DESC LIMIT 30').reverse(), crash: this.all('SELECT * FROM crash ORDER BY last DESC LIMIT 60'), ann: this.all('SELECT * FROM ann ORDER BY id DESC LIMIT 50'), fb: this.all('SELECT * FROM fb ORDER BY id DESC LIMIT 60') };
   }
   a_publish(b) { const x = this.bld(b.code | 0); if (!x) return { err: 'النسخة مو موجودة' }; if (x.code < this.get('min', 0)) return { err: 'هالنسخة أقل من الحد الأدنى الإجباري. نزّل الحد الأدنى أول' }; this.put('pub', x.code); return { ok: true }; }
   a_min(b) { const c = b.code | 0, p = this.get('pub', 0); if (c && !p) return { err: 'انشر نسخة أول' }; if (c > p) return { err: 'ما بيصير الحد الأدنى أعلى من النسخة المنشورة' }; this.put('min', Math.max(0, c)); return { ok: true }; }
   a_off(b) { this.put('off', (Array.isArray(b.off) ? b.off : []).filter(x => FEAT.includes(x))); return { ok: true }; }
   a_msg(b) { this.put('msg', S(b.msg, 200).trim()); return { ok: true }; }
   a_map(b) { const u = S(b.u, 300).trim(); if (u && !(/^https:\/\/[a-zA-Z0-9.-]+\/\S*$/.test(u) && ['{z}', '{x}', '{y}'].every(k => u.includes(k)))) return { err: 'الرابط لازم يبدأ بـ https ويكون فيه {z} و{x} و{y}' }; if (u && !S(b.a, 80).trim()) return { err: 'اكتب اسم مصدر الخريطة (حقوقها)' }; this.put('map', u ? { u, a: S(b.a, 80).trim() } : {}); return { ok: true }; }
+  /* مفتاح ArcGIS: منجرّبه على صورة حقيقية قبل ما نحفظه */
+  async a_sat(b) {
+    const k = S(b.key, 1200).trim(); if (!k) { this.put('sat', {}); return { ok: true }; } if (!/^[\w.|~+\/=-]{20,1200}$/.test(k)) return { err: 'المفتاح مو صحيح، انسخه كامل بلا فراغات' };
+    let r; try { r = await fetch(SAT.replace('{z}', '12').replace('{y}', '1616').replace('{x}', '2504') + encodeURIComponent(k)); } catch (e) { return { err: 'ما قدرت أوصل لـ ArcGIS، جرّب بعد شوي' }; }
+    if (!r.ok || !/^image\//.test(r.headers.get('content-type') || '')) return { err: `ArcGIS رفض المفتاح (${r.status}). تأكد إنك فعّلت صلاحية Static basemap tiles` };
+    this.put('sat', { k, t: Date.now() }); return { ok: true };
+  }
   a_annAdd(b) { const t = S(b.title, 80).trim(); if (!t) return { err: 'اكتب عنوان' }; this.q.exec('INSERT INTO ann(t,title,body) VALUES(?,?,?)', Date.now(), t, String(b.body || '').slice(0, 1000).trim()); return { ok: true }; }
   a_annDel(b) { this.q.exec('DELETE FROM ann WHERE id=?', b.id | 0); return { ok: true }; }
   a_crDel(b) { this.q.exec('DELETE FROM crash WHERE sig=?', S(b.sig, 16)); return { ok: true }; }

@@ -21,6 +21,9 @@ sen('0:0:9.81', '0:26:-39'); await J("dshPick('test2');dshTab('path')"); await W
 await J("dshTab('best')"); await J('dshBest()'); ok('ترتيب الأبراج', await J("$('#bs_o').innerText.includes('برج')")); shot('f_best');
 await J("dshTab('job')"); await W(1500); shot('g_job'); await J("dshTab('aim');dshPosMap()"); await W(6000); ok('الخريطة رسمت', await J("document.querySelectorAll('#pm_m img.leaflet-tile-loaded').length>1")); shot('h_map');
 adb('shell', 'input', 'keyevent', '4'); await W(800); ok('رجوع سكّر الخريطة', await J("$('#cmp_pm').innerHTML===''"));
+await J("dshTab('map')"); await W(4000); await J("mpLocate()"); await W(5000); ok('صفحة الخريطة وموقعي', await J("MP&&MP.m.getZoom()>=17&&MP.m.distance(MP.m.getCenter(),DSH.pos)<5&&document.querySelectorAll('#mp_m img.leaflet-tile-loaded').length>3")); shot('h2_me');
+const sz = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)/); adb('shell', 'input', 'tap', String(sz[1] * .35 | 0), String(sz[2] * .4 | 0)); await W(1500); ok('لمسة إصبع حقيقية', await J("$('#mp_b').innerText.includes('شو في هون')")); shot('h3_tap');
+await J("mpLink('test2')"); await W(6000); ok('اربط عليه', await J("DSH.path&&/مكشوف|مسكّر/.test($('#mp_b').innerText)"), await J("$('#mp_b').innerText.slice(0,120)")); shot('h4_link'); adb('shell', 'input', 'keyevent', '4'); await W(800); ok('رجوع سكّر البطاقة', await J("DSH.tab==='map'&&!MP.sel")); await J("dshTab('aim')"); await W(500);
 adb('shell', 'input', 'keyevent', '3'); await W(2500); adb('shell', 'am', 'start', '-n', P + '/.MainActivity'); await W(3500); ok('رجع الحساس بعد الخلفية', await J('Date.now()-DSH.hdAt<1500'));
 adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', "'geo:0,0?q=35.4,40.3(Tower)'", P); await W(2500); ok('موقع من تطبيق تاني', await J('PE&&PE.la===35.4&&PE.lo===40.3')); shot('i_geo');
 adb('shell', 'input', 'keyevent', '4'); await J("dshTab('more')"); await W(800); shot('j_more'); await J("dshGo()");
