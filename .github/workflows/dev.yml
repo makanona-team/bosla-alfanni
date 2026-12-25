@@ -1,0 +1,28 @@
+name: فحص dev
+on:
+  push:
+    branches: [ dev ]
+permissions:
+  contents: write
+concurrency:
+  group: dev
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: بناء
+        run: |
+          set -o pipefail
+          { ./ci/leaflet.sh && ./gradlew --no-daemon assembleDebug; } 2>&1 | tee build.log
+      - name: حفظ السجل
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: ci/report.sh build-logs "${{ job.status }}"

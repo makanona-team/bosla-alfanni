@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+// مفتاح التوقيع وعنوان الخادم يأتيان من سير العمل في GitHub. بدونهما يُبنى إصدار تجريبي فقط.
+def ksPath = System.getenv('BOSLA_KEYSTORE')
+def apiUrl = System.getenv('BOSLA_API') ?: ''
+
+android {
+    namespace 'com.feras.bosla'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.feras.bosla'
+        minSdk 26
+        targetSdk 34
+        versionCode 100
+        versionName '1.0'
+        buildConfigField 'String', 'API_URL', "\"${apiUrl}\""
+    }
+    buildFeatures { buildConfig true }
+
+    signingConfigs {
+        if (ksPath) {
+            release {
+                storeFile file(ksPath)
+                storePassword System.getenv('BOSLA_PASS')
+                keyAlias 'bosla'
+                keyPassword System.getenv('BOSLA_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ksPath) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+    applicationVariants.configureEach { v ->
+        v.outputs.configureEach { outputFileName = "Bosla-${v.versionName}.apk" }
+    }
+}
+
+// الخريطة لازم تكون داخل التطبيق، وإلا يفشل البناء صراحة
+tasks.register('checkWeb') {
+    doLast {
+        ['index.html', 'app.js', 'app.css', 'leaflet.js', 'leaflet.css'].each {
+            if (!file("src/main/assets/www/$it").exists()) throw new GradleException("ناقص: www/$it — شغّل ci/leaflet.sh")
+        }
+    }
+}
+preBuild.dependsOn 'checkWeb'
