@@ -3,7 +3,7 @@ let TW=null;
 const twP=()=>PR.tw=Object.assign({v:'both',ip:'192.168.1.20',user:'ubnt'},PR.tw||{});
 const twVoice=()=>{try{return N.voice(false);}catch(e){return 'no';}};
 const twTalk=()=>twP().v!=='beep'&&(twVoice()==='ar'||twVoice()==='net');
-const twTone=()=>twP().v!=='say'||!twTalk();
+const twTone=()=>twP().v!=='say'||twVoice()!=='ar';   // صوت بدو نت ممكن يسكت، فالصفير بيضل
 function twOpen(){if(off('tw')){toast('🛠 وضع البرج موقف مؤقتاً للصيانة');return;}if(!dshT()){toast('ضيف برج واختاره أول');return;}
   if(!DSH.on){DSH.on=true;DSH.ge='';N.start();}try{N.voice(true);}catch(e){}twAc();TW={step:'ref',said:'',at:0,from:0,az:false,tl:false,sig:null,best:null,sigOn:false,pw:'',err:'',ref:null,smp:[],bad:0};dshNeed();twDraw();}
 function twAc(){try{DSH.ac=DSH.ac||new AudioContext();if(DSH.ac.state==='suspended')DSH.ac.resume();}catch(e){}}
