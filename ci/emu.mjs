@@ -13,7 +13,7 @@ ok('خريطة OSM', await J("fetch('/map/14/10018/6464.png').then(r=>r.status)"
 const sen = (a, m) => { adb('emu', 'sensor', 'set', 'acceleration', a); adb('emu', 'sensor', 'set', 'magnetic-field', m); };
 sen('0:0:9.81', '0:26:-39'); await J('dshGo()'); for (let i = 0; i < 6; i++) { adb('emu', 'geo', 'fix', '40.15', '35.33'); await W(1500); }
 ok('GPS واصل', await J('DSH.pos&&Math.abs(DSH.pos[0]-35.33)<.001&&Math.abs(DSH.pos[1]-40.15)<.001'), JSON.stringify(await J('DSH.pos')));
-const hd = async () => { await W(22000); return J('DSH.hdAt&&Date.now()-DSH.hdAt<1500?DSH.mag:null'); }, near = (a, b) => a != null && Math.abs(((a - b + 540) % 360) - 180) < 12;
+const hd = async () => { await W(4000); await J('dshRenew()'); await W(6000); return J('DSH.hdAt&&Date.now()-DSH.hdAt<1500?DSH.mag:null'); }, near = (a, b) => a != null && Math.abs(((a - b + 540) % 360) - 180) < 12;
 let h = await hd(); ok('رأس الموبايل شمال', near(h, 0), h); console.log('field', await J('JSON.stringify([DSH.mg,DSH.mac,DSH.mode,DSH.pit])')); shot('b_north');
 sen('0:0:9.81', '-26:0:-39'); h = await hd(); ok('رأس الموبايل شرق = 90', near(h, 90), h); shot('c_east');
 sen('0:9.81:0', '0:-39:-26'); h = await hd(); ok('واقف وضهره للشمال = 0', near(h, 0), h + ' ' + await J('DSH.mode+" pit="+DSH.pit')); shot('d_cam');
@@ -21,9 +21,15 @@ sen('0:0:9.81', '0:26:-39'); await J("dshPick('test2');dshTab('path')"); await W
 await J("dshTab('best')"); await J('dshBest()'); ok('ترتيب الأبراج', await J("$('#bs_o').innerText.includes('برج')")); shot('f_best');
 await J("dshTab('job')"); await W(1500); shot('g_job'); await J("dshTab('aim');dshPosMap()"); await W(6000); ok('الخريطة رسمت', await J("document.querySelectorAll('#pm_m img.leaflet-tile-loaded').length>1")); shot('h_map');
 adb('shell', 'input', 'keyevent', '4'); await W(800); ok('رجوع سكّر الخريطة', await J("$('#cmp_pm').innerHTML===''"));
+console.log('gyro', await J("JSON.stringify([GY.on,GY.n,GY.clean,GY.psi,GY.live,gyTx()])"));
+ok('صور القمر المجانية', await J("fetch('/sat/17/80152/51718.jpg').then(async r=>r.status===200&&(await r.blob()).size>3000)")); ok('أسماء فوق القمر', await J("fetch('/lab/14/10018/6464.png').then(r=>r.status===200)"));
+let pn = 0; for (let i = 0; i < 4 && !pn; i++) { pn = await J("fetch('/poi/'+poiT(35.336,40.143).join('/')+'.json').then(async r=>r.ok?(await r.json()).length:0).catch(()=>0)"); if (!pn) await W(15000); } ok('معالم دير الزور', pn > 3, pn);
 await J("dshTab('map')"); await W(4000); await J("mpLocate()"); await W(5000); ok('صفحة الخريطة وموقعي', await J("MP&&MP.m.getZoom()>=17&&MP.m.distance(MP.m.getCenter(),DSH.pos)<5&&document.querySelectorAll('#mp_m img.leaflet-tile-loaded').length>3")); shot('h2_me');
 const sz = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)/); adb('shell', 'input', 'tap', String(sz[1] * .35 | 0), String(sz[2] * .4 | 0)); await W(1500); ok('لمسة إصبع حقيقية', await J("$('#mp_b').innerText.includes('شو في هون')")); shot('h3_tap');
-await J("mpLink('test2')"); await W(6000); ok('اربط عليه', await J("DSH.path&&/مكشوف|مسكّر/.test($('#mp_b').innerText)"), await J("$('#mp_b').innerText.slice(0,120)")); shot('h4_link'); adb('shell', 'input', 'keyevent', '4'); await W(800); ok('رجوع سكّر البطاقة', await J("DSH.tab==='map'&&!MP.sel")); await J("dshTab('aim')"); await W(500);
+await J("mpLink('test2')"); await W(6000); ok('اربط عليه', await J("DSH.path&&/مكشوف|مسكّر/.test($('#mp_b').innerText)"), await J("$('#mp_b').innerText.slice(0,120)")); shot('h4_link'); adb('shell', 'input', 'keyevent', '4'); await W(800); ok('رجوع سكّر البطاقة', await J("DSH.tab==='map'&&!MP.sel")); await J("PR.sat=true;savePr();baseMap(MP.m);mpBtn();MP.m.setView([35.336,40.143],17)"); await W(9000); ok('قمر مع أسماء المعالم', await J("document.querySelectorAll('.pz').length>0&&!satBad"), await J("[...document.querySelectorAll('.pz')].slice(0,6).map(e=>e.innerText).join('، ')")); shot('h5_sat');
+await J("mpMatch()"); await W(8000); ok('مطابقة الخريطة', await J("MP.rot==='m'&&Math.abs(MP.a+dshT().br)<1")); shot('h6_match'); await J("mpMatchOk()"); await W(2500); ok('بعد التثبيت على البرج', await J("DSH.tab==='aim'&&$('#cmp_big').innerText.includes('✅')"), await J("$('#cmp_big').innerText+' | '+$('#cmp_q').innerText")); shot('h7_locked');
+await J("dshRenew();dshTab('map');mpNorth()"); await W(5000); ok('الخريطة بتدور', await J("MP.rot==='h'")); await J("mpNorth();PR.sat=false;savePr();dshTab('aim')"); await W(500);
+
 adb('shell', 'input', 'keyevent', '3'); await W(2500); adb('shell', 'am', 'start', '-n', P + '/.MainActivity'); await W(3500); ok('رجع الحساس بعد الخلفية', await J('Date.now()-DSH.hdAt<1500'));
 adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', "'geo:0,0?q=35.4,40.3(Tower)'", P); await W(2500); ok('موقع من تطبيق تاني', await J('PE&&PE.la===35.4&&PE.lo===40.3')); shot('i_geo');
 adb('shell', 'input', 'keyevent', '4'); await J("dshTab('more')"); await W(800); shot('j_more'); await J("dshGo()");

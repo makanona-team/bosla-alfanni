@@ -53,7 +53,10 @@ public class MainActivity extends Activity implements Compass.Out {
     static final String HOST = "appassets.androidplatform.net", BASE = "https://" + HOST + "/";
     static final int RQ_GPS = 1, RQ_OPEN = 2, RQ_SAVE = 3;
     static final String OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-    private static final Pattern DEM = Pattern.compile("/dem/(\\d{1,4})/(\\d{1,4})\\.png"), MAP = Pattern.compile("/map/(\\d{1,2})/(\\d{1,7})/(\\d{1,7})\\.png"), SAT = Pattern.compile("/sat/(\\d{1,2})/(\\d{1,7})/(\\d{1,7})\\.jpg");
+    private static final Pattern DEM = Pattern.compile("/dem/(\\d{1,4})/(\\d{1,4})\\.png"), MAP = Pattern.compile("/map/(\\d{1,2})/(\\d{1,7})/(\\d{1,7})\\.png"), SAT = Pattern.compile("/sat/(\\d{1,2})/(\\d{1,7})/(\\d{1,7})\\.jpg"),
+            LAB = Pattern.compile("/lab/(\\d{1,2})/(\\d{1,7})/(\\d{1,7})\\.png"), POI = Pattern.compile("/poi/(\\d{1,5})/(\\d{1,5})\\.json");
+    // نفس خرائط «مكاننا» المجانية
+    static final String ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/", IMG = ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", NAMES = ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
 
     private WebView web;
     private Compass compass;
@@ -61,7 +64,7 @@ public class MainActivity extends Activity implements Compass.Out {
     private final ArrayList<String> queue = new ArrayList<>();
     private final ExecutorService ex = Executors.newCachedThreadPool();
     private byte[] saveData;
-    private volatile String mapUrl = OSM, satUrl = "";
+    private volatile String mapUrl = OSM, satUrl = IMG;
     private volatile boolean updating;
 
     @Override
@@ -70,7 +73,7 @@ public class MainActivity extends Activity implements Compass.Out {
         super.onCreate(b);
         compass = new Compass(this, this);
         mapUrl = getSharedPreferences("n", 0).getString("map", OSM);
-        satUrl = getSharedPreferences("n", 0).getString("sat", "");
+        satUrl = getSharedPreferences("n", 0).getString("sat", IMG);
         build();
         intent(getIntent());
         ex.execute(() -> Files.trim(new File(getCacheDir(), "map"), 80L << 20));
@@ -155,6 +158,10 @@ public class MainActivity extends Activity implements Compass.Out {
             if (m.matches()) return resp(200, "image/png", map(m.group(1), m.group(2), m.group(3)));
             m = SAT.matcher(p);
             if (m.matches()) return resp(200, "image/jpeg", sat(m.group(1), m.group(2), m.group(3)));
+            m = LAB.matcher(p);
+            if (m.matches()) return resp(200, "image/png", Files.get(NAMES.replace("{z}", m.group(1)).replace("{x}", m.group(2)).replace("{y}", m.group(3)), 1 << 20));
+            m = POI.matcher(p);
+            if (m.matches()) return resp(200, "text/json", poi(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2))));
             if (!p.matches("/[a-zA-Z0-9_.-]+")) return resp(404, "text/plain", new byte[0]);
             String t = p.endsWith(".js") ? "text/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".html") ? "text/html" : "application/octet-stream";
             try (InputStream in = getAssets().open("www" + p)) { return resp(200, t, Files.all(in, 8 << 20)); }
@@ -190,12 +197,45 @@ public class MainActivity extends Activity implements Compass.Out {
 
     /** صور القمر الصناعي: بلا حفظ بالموبايل. المكبّرة الصغيرة كتير = «ما في صورة هون»، فالواجهة بتكبّر الأبعد. */
     private byte[] sat(String z, String x, String y) throws Exception {
-        if (satUrl.isEmpty()) throw new Exception("sat");
         byte[] b = Files.get(satUrl.replace("{z}", z).replace("{x}", x).replace("{y}", y), 2 << 20);
         boolean img = png(b) || (b.length > 100 && (b[0] & 255) == 0xFF && (b[1] & 255) == 0xD8);
         if (!img || (Integer.parseInt(z) > 17 && b.length < 3000)) throw new Exception("sat");
         return b;
     }
+
+    private long poiAt;
+
+    /** أسماء المعالم من OpenStreetMap لمربع تكبير 14. بتنحفظ 3 أشهر، وبتشتغل بلا نت. */
+    private synchronized byte[] poi(int x, int y) throws Exception {
+        if (x > 16383 || y > 16383) throw new Exception("poi");
+        File f = new File(getFilesDir(), "poi/" + x + "_" + y + ".json");
+        boolean has = f.exists();
+        if (has && System.currentTimeMillis() - f.lastModified() < 90L * 86400000) return Files.read(f);
+        try {
+            long w = poiAt + 1200 - System.currentTimeMillis();
+            if (w > 0) Thread.sleep(w);
+            String q = String.format(java.util.Locale.US, "[out:json][timeout:20][bbox:%.6f,%.6f,%.6f,%.6f];nwr[name][~\"^(amenity|shop|tourism|leisure|historic|office|man_made|healthcare|building)$\"~\".\"];out center tags 400;", lat(y + 1), lon(x), lat(y), lon(x + 1));
+            byte[] b = Files.get("https://overpass-api.de/api/interpreter?data=" + java.net.URLEncoder.encode(q, "UTF-8"), 4 << 20);
+            JSONObject j = new JSONObject(new String(b, StandardCharsets.UTF_8));
+            if (j.has("remark")) throw new Exception("busy");
+            org.json.JSONArray a = j.getJSONArray("elements"), o = new org.json.JSONArray();
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject e = a.getJSONObject(i), t = e.optJSONObject("tags"), c = e.has("lat") ? e : e.optJSONObject("center");
+                if (t == null || c == null) continue;
+                String n = t.optString("name:ar", t.optString("name")), k = "";
+                for (String s : new String[]{"amenity", "healthcare", "man_made", "tourism", "historic", "leisure", "office", "shop", "building"}) if (t.has(s)) { k = "shop".equals(s) || "office".equals(s) ? s : t.optString(s); break; }
+                if (!n.isEmpty()) o.put(new org.json.JSONArray().put(n.length() > 40 ? n.substring(0, 40) : n).put(c.getDouble("lat")).put(c.getDouble("lon")).put(k));
+            }
+            byte[] r = o.toString().getBytes(StandardCharsets.UTF_8);
+            Files.write(f, r);
+            return r;
+        } catch (Exception e) { if (has) return Files.read(f); throw e; }
+        finally { poiAt = System.currentTimeMillis(); }
+    }
+
+    private static double lon(int x) { return x / 16384.0 * 360 - 180; }
+
+    private static double lat(int y) { return Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 16384.0)))); }
 
     // ===== تواصل مع الصفحة =====
     @Override
@@ -365,10 +405,10 @@ public class MainActivity extends Activity implements Compass.Out {
         public boolean hasDem(int x, int y) { return new File(getFilesDir(), "dem/" + x + "_" + y + ".png").exists(); }
 
         @JavascriptInterface
-        public long used() { return Files.size(new File(getFilesDir(), "dem")) + Files.size(new File(getCacheDir(), "map")); }
+        public long used() { return Files.size(new File(getFilesDir(), "poi")) + Files.size(new File(getFilesDir(), "dem")) + Files.size(new File(getCacheDir(), "map")); }
 
         @JavascriptInterface
-        public void wipeMaps() { Files.wipe(new File(getFilesDir(), "dem")); Files.wipe(new File(getCacheDir(), "map")); }
+        public void wipeMaps() { Files.wipe(new File(getFilesDir(), "poi")); Files.wipe(new File(getFilesDir(), "dem")); Files.wipe(new File(getCacheDir(), "map")); }
 
         @JavascriptInterface
         public void map(String u) {
@@ -380,8 +420,8 @@ public class MainActivity extends Activity implements Compass.Out {
 
         @JavascriptInterface
         public void sat(String u) {
-            if (u == null) u = "";
-            if (!u.isEmpty() && (!u.matches("https://[a-zA-Z0-9.-]+/\\S*") || !u.contains("{z}") || !u.contains("{x}") || !u.contains("{y}"))) return;
+            if (u == null || u.isEmpty()) u = IMG;
+            if (!u.matches("https://[a-zA-Z0-9.-]+/\\S*") || !u.contains("{z}") || !u.contains("{x}") || !u.contains("{y}")) return;
             satUrl = u;
             getSharedPreferences("n", 0).edit().putString("sat", u).apply();
         }

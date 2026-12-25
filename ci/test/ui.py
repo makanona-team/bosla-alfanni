@@ -9,7 +9,7 @@ LF='''window.L=new Proxy({},{get:(t,k)=>(...a)=>{const o=new Proxy({},{get:(_,m)
 def tile(x,y):
     n=4096;im=np.zeros((256,256,3),np.uint8);lon=(x+(np.arange(256)+.5)/256)/n*360-180
     h=200+60*np.exp(-((lon-40.18)/.004)**2);v=h+32768;A=np.floor(v/256);G=np.floor(v-A*256);im[:,:,0]=A;im[:,:,1]=G;im[:,:,2]=np.floor((v-np.floor(v))*256);b=io.BytesIO();Image.fromarray(im).save(b,'PNG');return b.getvalue()
-NET={'on':True};SAT=[];SATF={'off':False};HUB={'ok':True,'pub':None,'min':0,'off':[],'msg':'','map':'','mapAt':'','ann':[],'dev':False};SEEN=[]
+NET={'on':True};POI=[];SAT=[];SATF={'off':False};HUB={'ok':True,'pub':None,'min':0,'off':[],'msg':'','map':'','mapAt':'','ann':[],'dev':False};SEEN=[]
 def app(r):
     p=r.request.url[len(BASE):].split('?')[0] or 'index.html'
     if p.startswith('dem/'):
@@ -18,6 +18,9 @@ def app(r):
     if p.startswith('sat/'):
         SAT.append(int(p.split('/')[1]))
         return r.fulfill(status=404,body='') if SATF['off'] or int(p.split('/')[1])>17 else r.fulfill(status=200,content_type='image/png',body=tile(2,2))
+    if p.startswith('lab/'):return r.fulfill(status=200,content_type='image/png',body=tile(3,3))
+    if p.startswith('poi/'):
+        POI.append(p);return r.fulfill(status=200,content_type='application/json',body=json.dumps([['جامع الفرقان',35.33,40.1545,'place_of_worship'],['صيدلية <i>',35.334,40.1501,'pharmacy'],['مدرسة بعيدة',35.3301,40.166,'school']]))
     if p.startswith('map/'):return r.fulfill(status=200,content_type='image/png',body=tile(1,1))
     if p.startswith('leaflet') and not REAL:return r.fulfill(status=200,content_type='text/javascript' if p.endswith('js') else 'text/css',body=LF if p.endswith('js') else '')
     r.fulfill(status=200,content_type=mimetypes.guess_type(p)[0] or 'text/plain',body=open(R+'/'+p,'rb').read())
@@ -32,6 +35,9 @@ def api(r):
 BR='''const ST=k=>'n_'+k;window.LOG=[];window.N={info:()=>JSON.stringify({ver:'1.0',code:100,api:'https://hub.test',id:'a'.repeat(32),brand:'samsung',model:'S23',sdk:34,mag:true}),ready(){},start(){LOG.push('start');},stop(){LOG.push('stop');},settings(w){LOG.push('set '+w);},
 load:k=>localStorage.getItem(ST(k))||'',save:(k,v)=>{localStorage.setItem(ST(k),v);return true;},crash:()=>'',online:()=>true,hasDem:()=>false,used:()=>3e6,wipeMaps(){},map(u){LOG.push('map '+u);},sat(u){LOG.push('sat '+u);},vibrate(){},share(t){LOG.push('share '+t);},copy(){},open(u){LOG.push('open '+u);},exportFile(n,m,t){LOG.push(n);window.XF=t;},importFile(){LOG.push('import');},resolve(u){LOG.push('res '+u);setTimeout(()=>gotLink(u.includes('bad')?'':'https://www.google.com/maps/place/x/@35.1,40.1,17z/data=!3m1!8m2!3d35.3601!4d40.1412'),50);},bars(){},dark:()=>true,update(u,s){LOG.push('upd '+u);}};
 window.run=(hd,pt,ns,mg)=>{clearInterval(window.iv);window.iv=setInterval(()=>{const D=Math.PI/180,h=(hd+(Math.random()+Math.random()-1)*ns)*D,p=pt*D;S(Math.sin(h)*Math.cos(p),Math.cos(h)*Math.cos(p),Math.sin(p),Math.sin(h)*Math.sin(p),Math.cos(h)*Math.sin(p),-Math.cos(p),3,mg||dshFld()&&dshFld().f||47);},40);};'''
+BR+='''
+/* موبايل بحساس دوران: إطاره مدوّر 37°، والبوصلة ممكن ينحرف مجالها (err) أو تتغيّر شدته (F) */
+window.runG=(hd,pt,ns,o)=>{o=o||{};clearInterval(window.iv);window.iv=setInterval(()=>{const D=Math.PI/180,g=(hd+37+(Math.random()-.5)*.4)*D,p=pt*D,f=dshFld()||{f:47,i:52},F=f.f*(o.F||1),i=(f.i+(o.dip||0))*D,n=(37+(o.err||0)+(Math.random()+Math.random()-1)*ns)*D;S2(Math.sin(g)*Math.cos(p),Math.cos(g)*Math.cos(p),Math.sin(p),Math.sin(g)*Math.sin(p),Math.cos(g)*Math.sin(p),-Math.cos(p),3,F*Math.cos(i)*Math.sin(n),F*Math.cos(i)*Math.cos(n),-F*Math.sin(i));},40);};'''
 bad=[];errs=[]
 def ok(n,c,x=''):
     print('✅' if c else '❌',n,x);c or bad.append(n)
@@ -60,7 +66,7 @@ with sync_playwright() as p:
     J('run(350,5,1)');w(1500);a=J('DSH.rot.cmp_rose');J('run(12,5,1)');w(1500);ok('عبور الشمال بلا لفة',abs(J('DSH.rot.cmp_rose')-a)<40)
     J('run(100,88,1)');w(2500);ok('وضع الكاميرا',J('DSH.mode')=='cam' and abs(J('DSH.hd')-100-dec)<3,(J('DSH.hd'),J('DSH.pit')));J('run(100,5,1)');w(2500);ok('رجع مسطّح',J('DSH.mode')=='top' and abs(J('DSH.hd')-100-dec)<3)
     J('run(100,5,1,80)');w(500);ok('كشف الحديد','🧲' in T('#cmp_q'),T('#cmp_q'))
-    J("dshCalT()");g.click('#cc_b');w(300);ok('معايرة جنب حديد مرفوضة','حديد' in T('#cc_m'),T('#cc_m'));J('run(100,5,1)');w(1200);ok('انتظار بعد الحديد','⏳' in T('#cmp_q'),T('#cmp_q'));J('DSH.ironAt=0;DSH.force=0')
+    ok('المعايرة مخفية',J("!$('#cmp_cal')"));J('PR.adv=true;draw()');J("dshCalT()");g.click('#cc_b');w(300);ok('معايرة جنب حديد مرفوضة','حديد' in T('#cc_m'),T('#cc_m'));J('run(100,5,1)');w(1200);ok('انتظار بعد الحديد','⏳' in T('#cmp_q'),T('#cmp_q'));J('DSH.ironAt=0;DSH.force=0')
     J('DSH.man=[35.40,40.15];dshMoved();G(35.33,40.15,6,false)');J(f"run({(J('dshT().br')-dec)%360},5,1)");w(2500);ok('موقع خريطة قديم ما بيعطي ✅','صحّح' in T('#cmp_big') and 'بعيد' in T('#cmp_warn'),T('#cmp_big'));g.click('text=📍 استعمل الـ GPS');w(300);ok('رجع للـ GPS',J('DSH.man')is None and T('#cmp_warn')=='')
     # معايرة: حساس منحرف +9
     bn=J("dshTargets(1).find(x=>x.n==='شمالي').br");J(f'run({(bn-dec+9)%360},8,3)');w(2500);g.click('text=🗼 على برج شايفه');J("$('#cc_s').value=DSH.cl.findIndex(x=>x.n==='شمالي')");g.click('#cc_b');w(5200);ok('معايرة',abs(J('DSH.cal.o')+9)<1,J('DSH.cal.o'))
@@ -70,6 +76,7 @@ with sync_playwright() as p:
     if not REAL:J("MC.cc_mm({latlng:{lat:35.35,lng:40.15}})")
     else:g.click('#cc_mm',position={'x':180,'y':40});w(300)
     ok('معلم عالخريطة','على بُعد' in T('#cc_m'),T('#cc_m'));J('dshCalS()');ok('شمس','مسطّح' in T('#cmp_cf') or 'الشمس' in T('#cmp_cf'))
+    J('PR.adv=false;savePr()')
     # الطريق
     g.click('#tabs button >> nth=1');w(1200);ok('مسكّر','مسكّر' in T('#pt_o'),T('#pt_o')[-260:]);g.screenshot(path=O+'/2.png',full_page=True);g.fill('#pt_m','6');g.fill('#pt_t','٢٥');g.click('text=💾 احفظ واحسب');w(900);ok('انحفظ الارتفاع','✅' in T('#pt_s') and J('DB.pts[0].m')==25);u=J('Math.ceil(DSH.path.up)');g.fill('#pt_m',str(6+u));g.click('text=💾 احفظ واحسب');w(900);ok('رفع الصحن بيفتح الطريق',J('DSH.path.st')=='ok',u);J('DSH.my=6;dshSave()')
     J('dshPick(DB.pts[1].id)');w(500);J('dshObAdd()');w(500)
@@ -86,7 +93,19 @@ with sync_playwright() as p:
     q=J('MP.tap');g.click('text=🗼 برج رئيسي');g.fill('#pe_n','من الخريطة');g.click("#modal button:text-is('💾 احفظ')");w(400);ok('برج من الخريطة',J('DB.pts.length')==n0+1 and abs(J('DB.pts[DB.pts.length-1].la')-q[0])<1e-6 and 'من الخريطة' in T('#mp_b') and J("document.querySelectorAll('.mk').length>0"))
     g.click('text=↔️ انقله');g.mouse.click(250,300);w(200);g.click('#ask_y');w(300);ok('نقل برج',abs(J('DB.pts[DB.pts.length-1].la')-q[0])>1e-5 and J('DSH.tab')=='map');J("MP.mv=null;DB.pts.pop();save();draw()")
     J('mpClose()');g.mouse.click(120,420);w(200);g.click('text=📌 صحني هون');w(300);ok('صحني من الخريطة',J('!!DSH.man'));J('DSH.man=null;dshMoved();mpClose()');g.mouse.click(200,450);w(200);g.click('text=🌳 عائق');g.fill('#ob_h','9');g.click('text=💾 احفظ العائق');w(300);ok('عائق من الخريطة',J('DB.obs.length')==1);J('DB.obs=[];save();draw()')
-    ok('زر القمر مخفي بلا مفتاح',J("!$('#mp_s')"));HUB['sat']={'u':'https://x.test/{z}/{y}/{x}?token=k'};J('hub(1)');w(700);ok('زر القمر ظهر',g.is_visible('#mp_s') and J("LOG.some(x=>x.startsWith('sat https'))"));J('MP.m.setView([35.33,40.15],18)');g.click('#mp_s');w(1500);ok('قمر + تكبير بلا صور',17 in SAT and J("MP.m._base.options.maxNativeZoom")==17 and J("document.querySelectorAll('#mp_m img.leaflet-tile-loaded').length>3"),sorted(set(SAT)));ok('حقوق Esri','Powered by Esri' in T('#mp_m .leaflet-control-attribution'));SATF['off']=True;J('MP.m.setView([35.5,40.4],14)');w(1200);ok('رجع للشوارع إذا القمر وقف',J('satBad') and 'OpenStreetMap' in T('#mp_m .leaflet-control-attribution'));SATF['off']=False;J('PR.sat=false;savePr()');HUB['sat']=None
+    J('MP.m.setView([35.33,40.15],18)');g.click('#mp_s');w(1500);ok('قمر + تكبير بلا صور',17 in SAT and J("MP.m._base[0].options.maxNativeZoom")==17 and J("document.querySelectorAll('#mp_m img.leaflet-tile-loaded').length>3"),sorted(set(SAT)));ok('حقوق Esri','Powered by Esri' in T('#mp_at'));J('MP.m.setView([35.332,40.1525],16)');w(900);ok('أسماء المعالم','جامع الفرقان' in T('#mp_m') and 'صيدلية <i>' in T('#mp_m'),POI[:2]);g.screenshot(path=O+'/m4.png')
+    SATF['off']=True;J('MP.m.setView([35.5,40.4],14)');w(1200);ok('رجع للشوارع إذا القمر وقف',J('satBad') and 'OpenStreetMap' in T('#mp_at') and 'Esri' not in T('#mp_at'));SATF['off']=False;J('satBad=false')
+    # تدوير
+    J('MP.m.setView([35.33,40.15],17)');J('run(90,5,1)');w(1500);g.click('#mp_n');w(1200);h=J('DSH.hd');ok('الخريطة بتدور معك',J("MP.rot==='h'") and abs(((J('MP.a')+h+540)%360)-180)<2,(J('MP.a'),h));g.screenshot(path=O+'/m5.png')
+    J('mpClose()');b0=J("(()=>{const r=$('#mp').getBoundingClientRect(),e=$('#mp_z').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()");c0=J('(()=>{const c=MP.m.getCenter();return [c.lat,c.lng]})()');g.mouse.click(b0[0],b0[1]-150);w(300);q=J('MP.tap');ok('لمسة صح والخريطة مدوّرة (فوق = شرق)',q and q[1]>c0[1]+.0005 and abs(q[0]-c0[0])<.0004,(q,c0))
+    g.mouse.move(b0[0],b0[1]);g.mouse.down();g.mouse.move(b0[0],b0[1]+60,steps=4);g.mouse.move(b0[0],b0[1]+120,steps=4);g.mouse.up();w(300);c1=J('(()=>{const c=MP.m.getCenter();return [c.lat,c.lng]})()');ok('سحب صح والخريطة مدوّرة',c1[1]>c0[1]+.0005 and abs(c1[0]-c0[0])<.0004,c1);J('mpClose()')
+    pp=J("(()=>{const p=DB.pts[1];MP.m.setView([p.la,p.lo],16);const e=[...document.querySelectorAll('.mk')].map(x=>x.getBoundingClientRect()).sort((a,b)=>Math.hypot(a.x-195,a.y-420)-Math.hypot(b.x-195,b.y-420))[0];return [e.x+e.width/2,e.y+e.height/2]})()");g.mouse.click(pp[0],pp[1]);w(300);ok('لمس برج والخريطة مدوّرة',J('MP.sel===DB.pts[1].id'));g.click('#mp_n');w(400);ok('شمال ثابت',J("MP.rot==='n'&&MP.a===0&&!$('#mp_z').style.transform"))
+    # السهم التلقائي (حساس الدوران) والمطابقة
+    J("dshPick(DB.pts[0].id);GR()");J('runG(80,5,6)');w(3500);J("dshTab('aim')");w(600);ok('الشمال تلقائي',J('GY.n')>=2 and abs(J('DSH.hd')-80-dec)<2 and 'تلقائي' in T('#cmp_q'),(J('DSH.hd'),T('#cmp_q')));ok('على الخط','جامع الفرقان' in T('#cmp_on') and 'مدرسة' in T('#cmp_on') and 'صيدلية' not in T('#cmp_on'),T('#cmp_on'))
+    J('runG(80,5,6,{err:40,F:1.6,dip:20})');w(4000);ok('جنب الحديد السهم ثابت',abs(J('DSH.hd')-80-dec)<2 and '🔒' in T('#cmp_q'),(J('DSH.hd'),T('#cmp_q')));J('runG(120,5,6,{err:40,F:1.6,dip:20})');w(1500);ok('لف جنب الحديد صح',abs(J('DSH.hd')-120-dec)<2);J('runG(120,5,3,{err:25})');w(3000);ok('انحراف مخفي انكشف','انحرفت' in T('#cmp_q') and g.is_visible('#cmp_rn') and abs(J('DSH.hd')-120-dec)<2,T('#cmp_q'))
+    J('GY.at-=130000');w(300);ok('بيطلب تجديد','ابعد' in T('#cmp_q'),T('#cmp_q'))
+    J('GR();runG(80,5,3,{err:-50,F:1.7,dip:25})');w(1500);ok('بلّش جنب حديد','🧲' in T('#cmp_q'),T('#cmp_q'));g.click('text=🗺 طابق الخريطة');w(1200);ok('وضع المطابقة',J("MP.rot==='m'&&Math.abs(MP.a+dshT().br)<.5") and 'متل اللي قدامك' in T('#mp_b') and 'جامع' in T('#mp_b'),T('#mp_b')[:200]);g.screenshot(path=O+'/m6.png')
+    J(f'runG({tb-dec},5,3,{{err:-50,F:1.7,dip:25}})');w(900);g.click('text=✅ طابقت، ثبّت');w(700);ok('بعد المطابقة السهم أخضر رغم الحديد','✅ موجّه' in T('#cmp_big') and 'مطابقة' in T('#cmp_q'),(T('#cmp_big'),T('#cmp_q')));J(f'runG({tb-dec+30},5,3,{{err:70,F:1.4,dip:5}})');w(1200);ok('وبيضل صح مع الدوران','يسار' in T('#cmp_big') and abs(J('DSH.hd')-tb-30)<1.5,T('#cmp_big'));g.screenshot(path=O+'/m7.png');J("goBack()");J("GR()");J('GY.on=false;DSH.cal=null;PR.sat=false;PR.north="n";savePr();draw()');J('run(90,5,1)');w(300);J("dshTab('map')");w(400)
     J("mpClose();goBack()");ok('رجوع من الخريطة',J("DSH.tab==='aim'&&MP===null"));J("dshTab('best')");w(300);g.click('#bs_b');w(1500);ok('أحسن برج','🏆 شمالي' in T('#bs_o'),T('#bs_o'));g.screenshot(path=O+'/3.png',full_page=True)
     kml='<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>K1</name><Point><coordinates>40.3,35.4,0</coordinates></Point></Placemark><Placemark><name>خط</name><LineString><coordinates>1,2</coordinates></LineString></Placemark></Document></kml>'
     J("t=>{fileDone('open',t)}",kml);w(300);ok('KML','1 برج جديد' in T('#modal'));g.click('#ask_y');w(200);w(300);ok('الملف طلع عالخريطة',J("DSH.tab==='map'&&document.querySelectorAll('.mk').length>=3"));g.screenshot(path=O+'/m3.png');ok('انضاف KML',J("DB.pts.some(p=>p.n==='K1'&&p.la===35.4&&p.lo===40.3)"))

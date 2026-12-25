@@ -14,8 +14,8 @@ android {
         applicationId 'com.feras.bosla'
         minSdk 26
         targetSdk 34
-        versionCode 110
-        versionName '1.1'
+        versionCode 120
+        versionName '1.2'
         if (project.hasProperty('vc')) { versionCode project.property('vc') as int; versionName(project.property('vn') as String) }   // لفحص التحديث بس
         buildConfigField 'String', 'API_URL', "\"${apiUrl}\""
     }

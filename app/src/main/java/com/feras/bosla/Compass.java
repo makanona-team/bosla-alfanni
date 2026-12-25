@@ -24,7 +24,7 @@ final class Compass implements SensorEventListener, LocationListener {
     private final Out out;
     private final SensorManager sm;
     private final LocationManager lm;
-    private final Sensor rot, mag, acc;
+    private final Sensor rot, mag, acc, game;
     private boolean on;
     private final float[] R = new float[9], M = new float[9];
     private float[] a, m;
@@ -42,6 +42,7 @@ final class Compass implements SensorEventListener, LocationListener {
         mag = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
         acc = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
         rot = mag == null ? null : r;
+        game = mag != null && sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null ? sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) : null;
     }
 
     boolean hasCompass() { return mag != null && (rot != null || acc != null); }
@@ -49,9 +50,11 @@ final class Compass implements SensorEventListener, LocationListener {
     void start() {
         if (!on) {
             on = true;
-            if (rot != null) sm.registerListener(this, rot, SensorManager.SENSOR_DELAY_GAME);
+            out.js("GR()");   // إطار حساس الدوران بيبلّش من جديد
+            if (game != null) sm.registerListener(this, game, SensorManager.SENSOR_DELAY_GAME);
+            else if (rot != null) sm.registerListener(this, rot, SensorManager.SENSOR_DELAY_GAME);
             else if (acc != null) sm.registerListener(this, acc, SensorManager.SENSOR_DELAY_GAME);
-            if (mag != null) sm.registerListener(this, mag, SensorManager.SENSOR_DELAY_UI);
+            if (mag != null) sm.registerListener(this, mag, game != null ? SensorManager.SENSOR_DELAY_GAME : SensorManager.SENSOR_DELAY_UI);
         }
         gps();
     }
@@ -91,7 +94,8 @@ final class Compass implements SensorEventListener, LocationListener {
         if (t == Sensor.TYPE_MAGNETIC_FIELD) {
             float f = (float) Math.sqrt(e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]);
             field = field < 0 ? f : field + (f - field) * .15f;
-            m = e.values.clone();
+            if (m == null || game == null) m = e.values.clone();
+            else for (int i = 0; i < 3; i++) m[i] += (e.values[i] - m[i]) * .35f;
             accuracy = e.accuracy;
             return;
         }
@@ -114,6 +118,12 @@ final class Compass implements SensorEventListener, LocationListener {
             default: break;
         }
         SensorManager.remapCoordinateSystem(M, ax, ay, R);
+        if (t == Sensor.TYPE_GAME_ROTATION_VECTOR) {
+            if (m == null) return;
+            float bx = M[0] * m[0] + M[1] * m[1] + M[2] * m[2], by = M[3] * m[0] + M[4] * m[1] + M[5] * m[2], bz = M[6] * m[0] + M[7] * m[1] + M[8] * m[2];
+            out.js(String.format(Locale.US, "S2(%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%d,%.2f,%.2f,%.2f)", R[1], R[4], R[7], -R[2], -R[5], -R[8], accuracy, bx, by, bz));
+            return;
+        }
         out.js(String.format(Locale.US, "S(%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%d,%.1f)", R[1], R[4], R[7], -R[2], -R[5], -R[8], accuracy, field));
     }
 
