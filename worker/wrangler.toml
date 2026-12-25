@@ -1,0 +1,20 @@
+name = "bosla-alfanni"
+main = "src/index.js"
+compatibility_date = "2025-04-01"
+workers_dev = true
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
+[[durable_objects.bindings]]
+name = "DB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]
+
+[triggers]
+crons = ["7 17 * * *"]

@@ -6,3 +6,4 @@ local.properties
 node_modules/
 app/src/main/assets/www/leaflet.js
 app/src/main/assets/www/leaflet.css
+shots/

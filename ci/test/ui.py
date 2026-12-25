@@ -1,0 +1,100 @@
+"""يفحص الواجهة كاملة بمتصفح وجسر وهمي: حساس وGPS وتضاريس وسيرفر وهميين."""
+import io,os,sys,json,time,math,mimetypes
+from playwright.sync_api import sync_playwright
+from PIL import Image
+import numpy as np
+R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../app/src/main/assets/www');O=os.environ.get('SHOTS','shots');os.makedirs(O,exist_ok=True)
+REAL=os.path.exists(R+'/leaflet.js');BASE='https://appassets.androidplatform.net/'
+LF='''window.L=new Proxy({},{get:(t,k)=>(...a)=>{const o=new Proxy({},{get:(_,m)=>m==='then'?undefined:m==='getContainer'?()=>document.getElementById(a[0]):(...b)=>{if(k==='map'&&m==='on'&&b[0]==='click')(window.MC=window.MC||{})[a[0]]=b[1];return o;}});return o;}});'''
+def tile(x,y):
+    n=4096;im=np.zeros((256,256,3),np.uint8);lon=(x+(np.arange(256)+.5)/256)/n*360-180
+    h=200+60*np.exp(-((lon-40.18)/.004)**2);v=h+32768;A=np.floor(v/256);G=np.floor(v-A*256);im[:,:,0]=A;im[:,:,1]=G;im[:,:,2]=np.floor((v-np.floor(v))*256);b=io.BytesIO();Image.fromarray(im).save(b,'PNG');return b.getvalue()
+NET={'on':True};HUB={'ok':True,'pub':None,'min':0,'off':[],'msg':'','map':'','mapAt':'','ann':[],'dev':False};SEEN=[]
+def app(r):
+    p=r.request.url[len(BASE):].split('?')[0] or 'index.html'
+    if p.startswith('dem/'):
+        if not NET['on'] : return r.fulfill(status=404,body='')
+        _,x,y=p.split('/');return r.fulfill(status=200,content_type='image/png',body=tile(int(x),int(y[:-4])))
+    if p.startswith('map/'):return r.fulfill(status=200,content_type='image/png',body=tile(1,1))
+    if p.startswith('leaflet') and not REAL:return r.fulfill(status=200,content_type='text/javascript' if p.endswith('js') else 'text/css',body=LF if p.endswith('js') else '')
+    r.fulfill(status=200,content_type=mimetypes.guess_type(p)[0] or 'text/plain',body=open(R+'/'+p,'rb').read())
+def api(r):
+    if not NET['on']:return r.abort()
+    p=r.request.url.split('hub.test')[1].split('?')[0];h={'access-control-allow-origin':'*','access-control-allow-headers':'content-type,x-tok'}
+    if r.request.method=='OPTIONS':return r.fulfill(status=200,headers=h)
+    if r.request.method=='POST':SEEN.append((p,r.request.post_data))
+    o=dict(HUB) if p=='/c' else {'ok':True,'tok':'T'} if p=='/a/login' else {'ok':True}
+    if p=='/c' and r.request.headers.get('x-tok'):o['dev']=True
+    r.fulfill(status=200,headers=h,content_type='application/json',body=json.dumps(o))
+BR='''const ST=k=>'n_'+k;window.LOG=[];window.N={info:()=>JSON.stringify({ver:'1.0',code:100,api:'https://hub.test',id:'a'.repeat(32),brand:'samsung',model:'S23',sdk:34,mag:true}),ready(){},start(){LOG.push('start');},stop(){LOG.push('stop');},settings(w){LOG.push('set '+w);},
+load:k=>localStorage.getItem(ST(k))||'',save:(k,v)=>{localStorage.setItem(ST(k),v);return true;},crash:()=>'',online:()=>true,hasDem:()=>false,used:()=>3e6,wipeMaps(){},map(u){LOG.push('map '+u);},vibrate(){},share(t){LOG.push('share '+t);},copy(){},open(u){LOG.push('open '+u);},exportFile(n,m,t){LOG.push(n);window.XF=t;},importFile(){LOG.push('import');},resolve(u){LOG.push('res '+u);setTimeout(()=>gotLink(u.includes('bad')?'':'https://www.google.com/maps/place/x/@35.1,40.1,17z/data=!3m1!8m2!3d35.3601!4d40.1412'),50);},bars(){},dark:()=>true,update(u,s){LOG.push('upd '+u);}};
+window.run=(hd,pt,ns,mg)=>{clearInterval(window.iv);window.iv=setInterval(()=>{const D=Math.PI/180,h=(hd+(Math.random()+Math.random()-1)*ns)*D,p=pt*D;S(Math.sin(h)*Math.cos(p),Math.cos(h)*Math.cos(p),Math.sin(p),Math.sin(h)*Math.sin(p),Math.cos(h)*Math.sin(p),-Math.cos(p),3,mg||dshFld()&&dshFld().f||47);},40);};'''
+bad=[];errs=[]
+def ok(n,c,x=''):
+    print('✅' if c else '❌',n,x);c or bad.append(n)
+with sync_playwright() as p:
+    b=p.chromium.launch();c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=1.5,has_touch=True);g=c.new_page()
+    g.on('pageerror',lambda e:errs.append(str(e)[:300]));g.on('console',lambda m:errs.append(m.text[:200]) if m.type=='error' and 'Failed to load' not in m.text else None)
+    g.route(BASE+'**',app);g.route('https://hub.test/**',api);g.add_init_script(BR);g.goto(BASE);w=g.wait_for_timeout;J=g.evaluate;T=lambda s:g.inner_text(s).replace('\n',' | ')
+    w(500);ok('أول فتح','ضيف أول برج' in T('#view'),T('header'));g.screenshot(path=O+'/0.png')
+    ok('إحصائية وصلت',any(s[0]=='/ping' for s in SEEN))
+    # مواقع
+    for s,e in [('https://www.google.com/maps/place/%D8%A8%D8%B1%D8%AC/@35.1,40.1,17z/data=!3d35.3301!4d40.1402',(35.3301,40.1402)),('geo:0,0?q=35.33,40.14(برج)',(35.33,40.14)),('https://maps.google.com/?q=35.330100,40.140200',(35.3301,40.1402)),('٣٥٫٣٣٠١، ٤٠٫١٤٠٢',(35.3301,40.1402)),("35°19'48.4\"N 40°08'24.7\"E",(35.33011,40.14019)),('geo:35.33,40.14?z=15',(35.33,40.14)),('35.3301 40.1402',(35.3301,40.1402)),('مرحبا كيفك 2024',None),('95.3301, 40.1402',None),('https://www.openstreetmap.org/?mlat=35.33&mlon=40.14#map=15/35.3/40.1',(35.33,40.14))]:
+        r=J('s=>{const r=readPlace(s);return r&&r.p}',s);ok('موقع '+s[:34],(r is None)==(e is None) and (e is None or abs(r[0]-e[0])<1e-4 and abs(r[1]-e[1])<1e-4),r)
+    # إضافة برج بلصق
+    g.click('text=➕ ضيف أول برج');g.click("button:text-is('💾 احفظ')");ok('اسم مطلوب','اسم' in T('#pe_e'));g.fill('#pe_n','<b>شرقي</b>');g.fill('#pe_l','35.33, 40.22');g.click("button:text-is('💾 احفظ')");w(200);ok('انحفظ برج',J('DB.pts.length')==1 and 'شرقي' in T('#cmp_sel'))
+    J("gotPlace('https://maps.app.goo.gl/abc')");w(200);ok('رابط مختصر',abs(J('PE.la')-35.3601)<1e-6);g.fill('#pe_n','شمالي');g.fill('#pe_m','١٥');g.click("button:text-is('💾 احفظ')");w(100);ok('ارتفاع عربي',J("DB.pts[1].m")==15)
+    J("gotPlace('https://maps.app.goo.gl/bad')");w(200);ok('رابط خربان','ما قدرت' in T('#pe_e'));J('goBack()');ok('زر الرجوع بيسكر النافذة',g.is_hidden('#modal'))
+    # تشغيل
+    J("dshPick(DB.pts[0].id)");g.click('#cmp_go');J("GE('coarse')");w(100);ok('تنبيه الموقع التقريبي','دقيق' in T('#cmp_warn'));J("GE('')");J('G(35.33,40.15,8,false)');J('for(let i=0;i<12;i++)G(35.33,40.15,6,false)');w(200)
+    f=J('dshFld()');dec=f['d'];ok('انحراف وشدة',abs(dec-5.44)<.15 and 44<f['f']<49,f);tb=J('dshT().br');ok('البرج شرق',abs(tb-90)<.2,tb)
+    J('run(80,10,8)');w(4000);v=[]
+    for i in range(25):v.append(J('DSH.hd'));w(100)
+    ok('ثبات مع رجفة ±8',max(v)-min(v)<1.6 and abs(sum(v)/25-80-dec)<1.5,(round(max(v)-min(v),2),round(sum(v)/25,1)))
+    t=time.time();J('run(170,10,8)')
+    while abs(J('DSH.hd')-170-dec)>4 and time.time()-t<8:w(50)
+    ok('لفة 90°',time.time()-t<2.5,round(time.time()-t,2))
+    J('run(350,5,1)');w(1500);a=J('DSH.rot.cmp_rose');J('run(12,5,1)');w(1500);ok('عبور الشمال بلا لفة',abs(J('DSH.rot.cmp_rose')-a)<40)
+    J('run(100,88,1)');w(2500);ok('وضع الكاميرا',J('DSH.mode')=='cam' and abs(J('DSH.hd')-100-dec)<3,(J('DSH.hd'),J('DSH.pit')));J('run(100,5,1)');w(2500);ok('رجع مسطّح',J('DSH.mode')=='top' and abs(J('DSH.hd')-100-dec)<3)
+    J('run(100,5,1,80)');w(500);ok('كشف الحديد','🧲' in T('#cmp_q'),T('#cmp_q'))
+    # معايرة: حساس منحرف +9
+    bn=J("dshTargets(1).find(x=>x.n==='شمالي').br");J(f'run({(bn-dec+9)%360},8,3)');w(2500);g.click('text=🗼 على برج شايفه');J("$('#cc_s').value=DSH.cl.findIndex(x=>x.n==='شمالي')");g.click('#cc_b');w(5200);ok('معايرة',abs(J('DSH.cal.o')+9)<1,J('DSH.cal.o'))
+    J(f'run({(tb-dec+9)%360},8,3)');w(3000);ok('موجّه بعد المعايرة','✅' in T('#cmp_big'),J('DSH.hd'));g.click('#cmp_lk');w(6000);ok('تثبيت القراءة','✅' in T('#cmp_lkr'),T('#cmp_lkr'));ok('ميلان','الصحن' in T('#cmp_tl'),T('#cmp_tl'));g.screenshot(path=O+'/1.png',full_page=True)
+    g.click('#cmp_lvb');J('run(90,92,.2)');w(2000);ok('ميزان',abs(J('DSH.pit')-2)<.4,T('#lv_n'))
+    J('run(90,5,1)');J("dshCalM()");w(400)
+    if not REAL:J("MC.cc_mm({latlng:{lat:35.35,lng:40.15}})")
+    else:g.click('#cc_mm',position={'x':180,'y':40});w(300)
+    ok('معلم عالخريطة','على بُعد' in T('#cc_m'),T('#cc_m'));J('dshCalS()');ok('شمس','مسطّح' in T('#cmp_cf') or 'الشمس' in T('#cmp_cf'))
+    # الطريق
+    g.click('#tabs button >> nth=1');w(1200);ok('مسكّر','مسكّر' in T('#pt_o'),T('#pt_o')[-260:]);g.screenshot(path=O+'/2.png',full_page=True);g.fill('#pt_m','6');g.fill('#pt_t','٢٥');g.click('text=💾 احفظ واحسب');w(900);ok('انحفظ الارتفاع','✅' in T('#pt_s') and J('DB.pts[0].m')==25);u=J('Math.ceil(DSH.path.up)');g.fill('#pt_m',str(6+u));g.click('text=💾 احفظ واحسب');w(900);ok('رفع الصحن بيفتح الطريق',J('DSH.path.st')=='ok',u);J('DSH.my=6;dshSave()')
+    J('dshPick(DB.pts[1].id)');w(500);J('dshObAdd()');w(500)
+    if not REAL:J("MC.ob_mm({latlng:{lat:35.3452,lng:40.1455}})")
+    else:g.click('#ob_mm',position={'x':180,'y':140})
+    g.fill('#ob_h','40');g.fill('#ob_n','بناية');g.click('text=💾 احفظ العائق');w(500);ok('عائق',J('DB.obs.length')==1 and 'بناية' in T('#pt_ob'));g.click('#pt_ob button >> nth=0');g.click('#ask_y');w(300);ok('حذف عائق',J('DB.obs.length')==0)
+    g.click('#pt_pr');w(1500);ok('تحضير','✅' in T('#pt_pr'),T('#pt_pr'))
+    # الأبراج
+    g.click('#tabs button >> nth=2');w(300);g.click('#bs_b');w(1500);ok('أحسن برج','🏆 شمالي' in T('#bs_o'),T('#bs_o'));g.screenshot(path=O+'/3.png',full_page=True)
+    kml='<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>K1</name><Point><coordinates>40.3,35.4,0</coordinates></Point></Placemark><Placemark><name>خط</name><LineString><coordinates>1,2</coordinates></LineString></Placemark></Document></kml>'
+    J("t=>{fileDone('open',t)}",kml);w(300);ok('KML','1 برج جديد' in T('#modal'));g.click('#ask_y');w(200);ok('انضاف KML',J("DB.pts.some(p=>p.n==='K1'&&p.la===35.4&&p.lo===40.3)"))
+    J("t=>{fileDone('open',t)}",'\ufeffالاسم;العرض;الطول;الارتفاع\n"ج;1";35,41;40,31;٢٠\nخربان;x;y;1');w(300);g.click('#ask_y');w(200);ok('CSV أوروبي عربي',J("DB.pts.some(p=>p.n==='ج;1'&&p.la===35.41&&p.m===20)"),J('DB.pts.length'))
+    J("t=>{fileDone('open',t)}",'%PDF-1.4 xxx');w(200);ok('ملف غريب','❌' in T('#toast'),T('#toast'))
+    # التركيب
+    J('dshPick(DB.pts[1].id)');g.click('#tabs button >> nth=3');w(800);e=T('#sg_o');ok('إشارة','dBm' in e,e[:60]);g.fill('#sg_r','−61');ok('تقييم','dB' in T('#sg_o') or 'ممتاز' in T('#sg_o'));g.fill('#jb_n','زبون');g.click("button:text-is('💾 احفظ')");w(500);ok('سجل',J('DB.jobs[0].sg')==-61 and '✅' in T('#jb_o'),T('#jb_s')[:120]);g.screenshot(path=O+'/4.png',full_page=True);g.click('#jb_s button >> nth=0');w(300);ok('استرجاع تركيب',J("DSH.tab==='aim'&&!!DSH.man"))
+    J("DSH.man=null;dshMoved()")
+    # المزيد
+    g.click('#tabs button >> nth=4');w(300);g.screenshot(path=O+'/5.png',full_page=True);J('doExport()');X=J('XF');J("DB={v:1,pts:[],obs:[],jobs:[]};save()");J("t=>{fileDone('open',t)}",X);w(300);g.click('#ask_y');w(300);ok('نسخة واسترجاع',J('DB.pts.length')==4 and J('DB.jobs.length')==1);J('doCsv()');ok('CSV',J("XF.startsWith('\\ufeffname,lat')"))
+    g.click('text=فاتح');w(200);ok('فاتح',J('document.documentElement.dataset.t')=='light');J("dshTab('aim')");w(300);g.screenshot(path=O+'/6.png',full_page=True);J("PR.theme='dark';theme()")
+    J("PR.adv=true;savePr();dshTab('path')");w(300);ok('متقدم',g.is_visible('#pt_f'));J("dshTab('job')");w(200);ok('طاقة',g.is_visible('#sg_p'));J("ptEdit(DB.pts[0].id)");ok('اتجاه بث',g.is_visible('#pe_dr'));g.fill('#pe_dr','270');g.click("#modal button:text-is('💾 احفظ')");w(200);ok('انحفظ الاتجاه',J('DB.pts[0].dr')==270)
+    # التحكم
+    U={'ver':'1.1','code':110,'url':'https://github.com/x.apk','sha':'1'*64,'size':2e6,'notes':'جديد'};HUB.update(pub=U,ann=[{'id':5,'t':1,'title':'أهلاً','body':'<i>نص</i>'}],off=['sun','map']);J('hub(1)');w(600);ok('شريط التحديث','متوفر 1.1' in T('#bars'));ok('جرس',T('#h_n')=='1');g.click('#h_b');ok('إعلان بلا HTML','<i>نص</i>' in T('#modal'));J('closeSheet()');ok('انقرأ',g.is_hidden('#h_n'));g.click("#bars button:text-is('حدّث الآن')");g.click('#bl_b');ok('تنزيل',J("LOG.includes('upd https://github.com/x.apk')"));J("updPct(40)");J("updDone('err','انقطع')");ok('خطأ تنزيل','انقطع' in T('#bl_e'));J('closeSheet()')
+    J("dshTab('aim');dshCalS()");ok('مفتاح إيقاف','🛠' in T('#cmp_cf'))
+    J("PR.later=Date.now();bars()");ok('لاحقاً',T('#bars').strip()=='')
+    HUB.update(min=110);J('hub(1)');w(500);ok('إجباري',g.is_visible('#block') and '1.1' in T('#block'));g.screenshot(path=O+'/7.png');J("updDone('err','x');updDone('err','x')");g.click('text=كمّل شغلك هلق');ok('مخرج إذا التنزيل ما زبط',g.is_hidden('#block') and 'قديمة' in T('#bars'))
+    NET['on']=False;g.reload();w(900);ok('إجباري بلا نت ما بيوقف الشغل',g.is_hidden('#block') and 'قديمة' in T('#bars'));ok('البيانات باقية',J('DB.pts.length')==4)
+    NET['on']=True;HUB.update(min=0,pub=None,off=[]);J('hub(1)');w(500);J("logErr('x 35.330123',''); flush()");w(300);ok('عطل بلا إحداثيات',any(s[0]=='/crash' and '35.33' not in s[1] for s in SEEN))
+    J("dshTab('more')");[J('devTap()') for _ in range(7)];g.fill('#dv_k','k');g.click("button:text-is('دخول')");w(600);ok('مطوّر','مطوّر' in T('#view') and J("DEV")=='T')
+    J("localStorage.setItem('n_db','{خربان')");g.reload();w(600);ok('ملف معطوب ما بيضيع',J("localStorage.getItem('n_dbbad')")=='{خربان')
+    J("DB.pts=[{id:'aaaa1',n:'برج باسم طويل كتير كتير كتير لنشوف',k:'t',la:35.33,lo:40.2}];save();draw()");g.set_viewport_size({'width':340,'height':700})
+    for t in ['aim','path','best','job','more']:J(f"dshTab('{t}')");w(400);ok('عرض 340 '+t,J('document.documentElement.scrollWidth')<=340)
+    ok('بلا أخطاء',not errs,errs[:4]);b.close()
+print('فشل:',bad) if bad else print('كل الفحوص نجحت');sys.exit(1 if bad else 0)

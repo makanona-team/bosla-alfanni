@@ -1,0 +1,130 @@
+name: 🚀 بناء ونشر
+
+# يفحص، ينشر السيرفر، يبني نسخة موقّعة ويضيفها كتجريبية. النشر للفنيين بضغطة من لوحة الإدارة.
+on:
+  push:
+    branches: [ main ]
+    paths-ignore: [ 'README.md' ]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: الأسرار
+        id: s
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SP: ${{ secrets.SIGN_PASS }}
+          AP: ${{ secrets.ADMIN_PASS }}
+        run: |
+          M=""; [ -z "$CF" ] && M="$M CLOUDFLARE_API_TOKEN"; [ -z "$SP" ] && M="$M SIGN_PASS"; [ -z "$AP" ] && M="$M ADMIN_PASS"
+          if [ -n "$M" ]; then
+            if [ "${{ github.event_name }}" = push ]; then echo "::warning::ناقص أسرار:$M — ضيفها وبعدها اضغط Run workflow"; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+            echo "::error::ناقص أسرار:$M — ضيفها من https://github.com/$GITHUB_REPOSITORY/settings/secrets/actions"; exit 1
+          fi
+          [ "${#SP}" -ge 16 ] || { echo "::error::SIGN_PASS قصيرة: لازم 16 حرف أو أكتر"; exit 1; }
+          [ "${#AP}" -ge 10 ] || { echo "::error::ADMIN_PASS قصيرة: لازم 10 أحرف أو أكتر"; exit 1; }
+          [ "$SP" != "$AP" ] || { echo "::error::SIGN_PASS و ADMIN_PASS لازم يكونوا مختلفين"; exit 1; }
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+          VN=$(grep -oP "versionName '\K[^']+" app/build.gradle); VC=$(grep -oP "versionCode \K\d+" app/build.gradle); echo "VN=$VN" >> "$GITHUB_ENV"; echo "VC=$VC" >> "$GITHUB_ENV"
+          node ci/notes.mjs users "$VN" > /dev/null
+          K=$(printf '%s' "$SP:bosla-ci" | sha256sum | cut -c1-64); echo "::add-mask::$K"; echo "CI_KEY=$K" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        if: steps.s.outputs.go == 'yes'
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        if: steps.s.outputs.go == 'yes'
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.s.outputs.go == 'yes'
+      - name: الفحوص
+        if: steps.s.outputs.go == 'yes'
+        run: |
+          set -o pipefail
+          { node worker/test/run.mjs && ./ci/leaflet.sh 2>&1 | tail -1 && pip install -q playwright pillow numpy && playwright install --with-deps chromium >/dev/null && SHOTS=shots/web python3 ci/test/ui.py; } 2>&1 | tee build.log
+      - name: مفتاح التوقيع
+        if: steps.s.outputs.go == 'yes'
+        env: { SIGN_PASS: '${{ secrets.SIGN_PASS }}' }
+        run: |
+          set -euo pipefail
+          E="$RUNNER_TEMP/k.enc"; K="$RUNNER_TEMP/k.jks"
+          HEADS=$(git ls-remote --heads origin signing)
+          if [ -n "$HEADS" ]; then
+            git fetch -q origin signing && git show FETCH_HEAD:bosla.jks.enc > "$E"
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in "$E" -out "$K" -pass env:SIGN_PASS 2>/dev/null && keytool -list -keystore "$K" -storepass:env SIGN_PASS -alias bosla > /dev/null || { echo "::error::SIGN_PASS مو نفس القديمة. رجّعها متل ما كانت، لأن المفتاح ما بيتغيّر"; exit 1; }
+          else
+            [ "$(gh release list -R "$GITHUB_REPOSITORY" --json tagName --jq length)" = 0 ] || { echo "::error::فرع signing ناقص وفي نسخ منشورة. ما رح أعمل مفتاح جديد لأنه بيوقف التحديث عند الكل"; exit 1; }
+            keytool -genkeypair -keystore "$K" -storetype PKCS12 -storepass:env SIGN_PASS -keypass:env SIGN_PASS -alias bosla -keyalg RSA -keysize 4096 -validity 14600 -dname "CN=Bosla Alfanni" 2>/dev/null
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$K" -out "$E" -pass env:SIGN_PASS
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in "$E" -pass env:SIGN_PASS | cmp - "$K"
+            D=$(mktemp -d); cp "$E" "$D/bosla.jks.enc"; echo "مفتاح توقيع التطبيق مشفّر. لا تحذف هالفرع أبداً." > "$D/README.md"; cd "$D"; git init -q; git checkout -q -b signing; git add -A
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "signing key (encrypted)"
+            git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" signing
+          fi
+          echo "BOSLA_KEYSTORE=$K" >> "$GITHUB_ENV"
+      - name: السيرفر (Cloudflare)
+        if: steps.s.outputs.go == 'yes'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ADMIN_PASS: ${{ secrets.ADMIN_PASS }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          CF(){ curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/$1"; }
+          if [ -z "$ACC" ]; then
+            ACC=$(CF accounts | python3 -c "import sys,json;r=json.load(sys.stdin).get('result') or [];print(r[0]['id'] if len(r)==1 else '')")
+            [ -n "$ACC" ] || { echo "::error::ما عرفت حساب Cloudflare من التوكن. تأكد إنه من قالب Edit Cloudflare Workers ومحدد حساب واحد، أو ضيف السر CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          fi
+          export CLOUDFLARE_ACCOUNT_ID="$ACC"; cd worker
+          npx --yes wrangler@4 deploy
+          python3 - > "$RUNNER_TEMP/s.json" <<'PY'
+          import os,json
+          d={k:os.environ[k] for k in ('ADMIN_PASS','CI_KEY')}
+          d.update({k:os.environ[k] for k in ('TG_BOT_TOKEN','TG_CHAT_ID') if os.environ.get(k)});print(json.dumps(d))
+          PY
+          npx --yes wrangler@4 secret bulk "$RUNNER_TEMP/s.json"; rm -f "$RUNNER_TEMP/s.json"
+          SUB=$(CF "accounts/$ACC/workers/subdomain" | python3 -c "import sys,json;print((json.load(sys.stdin).get('result') or {}).get('subdomain',''))")
+          [ -n "$SUB" ] || { echo "::error::ما في نطاق workers.dev بحساب Cloudflare"; exit 1; }
+          U="https://bosla-alfanni.$SUB.workers.dev"
+          for i in $(seq 1 20); do
+            python3 -c "import os,json;print(json.dumps({'key':os.environ['ADMIN_PASS']}))" | curl -sS -X POST -H 'content-type: application/json' --data-binary @- "$U/a/login" 2>/dev/null | grep -q '"tok"' && { OK=1; break; }; sleep 6
+          done
+          [ "${OK:-}" = 1 ] || { echo "::error::السيرفر انرفع بس ما عم يجاوب: $U"; exit 1; }
+          echo "BOSLA_API=$U" >> "$GITHUB_ENV"
+      - name: البناء والتوقيع
+        if: steps.s.outputs.go == 'yes'
+        env: { BOSLA_PASS: '${{ secrets.SIGN_PASS }}' }
+        run: |
+          set -euo pipefail
+          A="Bosla-$VN.apk"
+          if gh release download "v$VN" -R "$GITHUB_REPOSITORY" -p "$A" 2>/dev/null; then echo "النسخة $VN موجودة، ما ببنيها من جديد"
+          else
+            ./gradlew --no-daemon assembleRelease 2>&1 | tee -a build.log
+            cp app/build/outputs/apk/release/*.apk "$A"
+            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); "$BT/apksigner" verify --min-sdk-version 26 "$A"
+            unzip -p "$A" 'classes*.dex' | grep -aq "$BOSLA_API" || { echo "::error::عنوان السيرفر مو جوّا التطبيق"; exit 1; }
+            node ci/notes.mjs users > notes.md
+            gh release create "v$VN" "$A" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "بوصلة الفني $VN" --notes-file notes.md
+          fi
+          python3 - "$A" > b.json <<'PY'
+          import os,sys,json,hashlib,subprocess
+          a=sys.argv[1];d=open(a,'rb').read();v=os.environ['VN'];n=lambda k:subprocess.check_output(['node','ci/notes.mjs',k]).decode().strip()
+          print(json.dumps({'code':int(os.environ['VC']),'ver':v,'url':f"https://github.com/makanona-team/bosla-alfanni/releases/download/v{v}/{a}",'sha':hashlib.sha256(d).hexdigest(),'size':len(d),'notes':n('users'),'dev':n('dev')}))
+          PY
+          R=$(curl -sS -X POST -H "x-key: $CI_KEY" -H 'content-type: application/json' --data-binary @b.json "$BOSLA_API/ci/build"); echo "$R" | grep -q '"ok":true' || { echo "::error::السيرفر رفض النسخة: $R"; exit 1; }
+          { echo "## ✅ بوصلة الفني $VN جاهزة"; echo "- 📲 [نزّل النسخة وجرّبها](https://github.com/$GITHUB_REPOSITORY/releases/download/v$VN/$A)"; echo "- 🛠 [لوحة الإدارة]($BOSLA_API/admin) (منها بتنشرها للفنيين)"; echo "- 🔗 [صفحة التنزيل للفنيين]($BOSLA_API/)"; } >> "$GITHUB_STEP_SUMMARY"
+          echo "RELEASED $VN $BOSLA_API" >> build.log
+      - name: حفظ السجل
+        if: always() && steps.s.outputs.go != 'no'
+        run: ci/report.sh release-logs "${{ job.status }}"
