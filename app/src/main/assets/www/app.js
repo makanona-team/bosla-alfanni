@@ -22,7 +22,7 @@ function save(){const ok=N.save('db',JSON.stringify(DB));if(!ok)toast('⚠️ م
 const PR=Object.assign({theme:'auto',adv:false},parse(N.load('pref'),{}));
 const savePr=()=>N.save('pref',JSON.stringify(PR));
 const DSH={sel:null,snd:false,on:false,pos:null,acc:null,hd:null,ac:null,beepAt:0,ok:false,tab:'aim',my:4,ghz:5.5,ct:'LiteBeam 5AC-23',man:null,zero:0,raw:[],fs:null,sl:null,mode:'top',jit:0,pit:null,cal:null,lock:null,fix:null,rot:{},dem:{},path:null,pk:'',lv:false,cap:null};
-const DK=['sel','snd','my','myg','mygAt','ghz','ct','cg','man','zero'];
+const DK=['sel','snd','my','myg','mygAt','ghz','ct','cg','ctx','nz','man','zero'];
 (o=>DK.forEach(k=>{if(o[k]!=null)DSH[k]=o[k];}))(PR.d||{});
 function dshSave(){PR.d={};DK.forEach(k=>{if(DSH[k]!=null)PR.d[k]=DSH[k];});savePr();}
 const dshMe=()=>DSH.man||DSH.pos;
@@ -36,6 +36,17 @@ function sheet(t,h,onClose){closeSheet();shut=onClose||null;const M=$('#modal');
 function closeSheet(){const M=$('#modal'),f=shut;shut=null;M.hidden=true;M.innerHTML='';if(f)f();}
 function ask(t,yes){return new Promise(r=>{let v=false;sheet('تأكيد',`<div style="font-size:15px;white-space:pre-line">${esc(t)}</div><button class="btn w mt" id="ask_y">${esc(yes||'نعم')}</button>`,()=>r(v));$('#ask_y').onclick=()=>{v=true;closeSheet();};});}
 function goBack(){if(!$('#block').hidden)return false;if(!$('#modal').hidden){closeSheet();return true;}if($('#cmp_pm')&&$('#cmp_pm').innerHTML){$('#cmp_pm').innerHTML='';return true;}if(DSH.tab==='best'&&!off('map')){dshTab('map');return true;}if(MP&&MP.rot==='m'){mpMatchEnd();return true;}if(MP&&(MP.sel||MP.tap||MP.mv)){mpClose();return true;}if(DSH.tab!=='aim'){dshTab('aim');return true;}return false;}
+
+/* ---------- 🔄 تصفير ---------- */
+function resetSh(){const n=DB.pts.length,j=DB.jobs.length,o=parse(N.load('dbold'),null);sheet('🔄 ابدأ من جديد',`<button class="btn w" onclick="resetGo('job')">🔄 شغلة جديدة</button><div class="muted" style="font-size:12.5px;margin:4px 0 10px">بيصفّر موقعك والبرج المختار والتثبيت والإشارة. أبراجك وسجلك بيضلوا.</div>
+  ${n||DB.obs.length?`<button class="btn ghost w" onclick="resetGo('pts')">🗼 امسح الأبراج والعوائق (${n+DB.obs.length})</button>`:''}${j?`<button class="btn ghost w mt" onclick="resetGo('jobs')">📒 امسح سجل التركيب (${j})</button>`:''}<button class="btn red w mt" onclick="resetGo('all')">🗑 صفّر كلشي</button>
+  ${o?`<button class="btn ghost w mt" onclick="resetUndo()">↩️ رجّع آخر شي انمسح (${o.pts.length} برج، ${o.jobs.length} تركيب)</button>`:''}`);}
+function resetJob(){Object.assign(DSH,{sel:null,man:null,cal:null,lock:null,path:null,pk:'',sg:'',myg:null,mygAt:null,lv:false,ob:null,my:4,fs:null,sl:null});Object.assign(GY,{psi:null,n:0,c:0,s:0,at:0,lock:0,src:'',sus:0});mpWant=false;if(MP){MP.sel=MP.tap=MP.mv=null;if(MP.rot==='m')mpMatchEnd();}dshSave();}
+async function resetGo(k){if(k!=='job'){if(!await ask({pts:'مسح كل الأبراج والعوائق؟ سجل التركيب بيضل.',jobs:'مسح كل سجل التركيب؟ الأبراج بتضل.',all:'مسح كل الأبراج والعوائق والسجل والإعدادات؟'}[k]+'\nفيك ترجّعهم من نفس الزر إذا غيّرت رأيك.','🗑 امسح'))return;
+    if((DB.pts.length||DB.jobs.length||DB.obs.length)&&!N.save('dbold',JSON.stringify(DB))){toast('⚠️ ما قدرت أحفظ نسخة للرجوع، فما مسحت شي');return;}
+    if(k!=='jobs'){DB.pts=[];DB.obs=[];}if(k!=='pts')DB.jobs=[];if(!save())return;if(k==='all'){Object.assign(DSH,{ghz:5.5,ct:'LiteBeam 5AC-23',cg:null,ctx:null,nz:null,zero:0,snd:false});PR.adv=false;PR.theme='auto';PR.mv=null;PR.north='n';PR.sat=null;theme();}}
+  closeSheet();if(k!=='jobs')resetJob();mpShut();DSH.tab=k==='jobs'?'job':'aim';scrollTo(0,0);draw();toast(k==='job'?'✅ بلّش من جديد':'✅ انمسح');}
+function resetUndo(){const o=cleanDb(parse(N.load('dbold'),{})),h=x=>new Set(x.map(p=>p.id)),a=h(DB.pts),b=h(DB.obs),c=h(DB.jobs);DB.pts.push(...o.pts.filter(p=>!a.has(p.id)));DB.obs.push(...o.obs.filter(p=>!b.has(p.id)));DB.jobs=DB.jobs.concat(o.jobs.filter(p=>!c.has(p.id))).sort((x,y)=>y.t-x.t);if(!save())return;N.save('dbold','');closeSheet();draw();toast('✅ رجعوا');}
 
 /* ---------- الخريطة ---------- */
 let MAPS=[];
@@ -63,7 +74,7 @@ function draw(){const t=DSH.tab,V=$('#view');DSH.rot={};DSH.tk='';
 function topH(t){if(!DB.pts.some(p=>p.k==='t'))return t==='best'?'':`<div class="card"><h2>👋 أهلاً فيك</h2><div>ضيف أول برج، وبعدها البوصلة بتوجّه صحنك عليه وبتحسبلك الطريق والميلان.</div><button class="btn w mt" onclick="dshTab('map')">🗺 حدده على الخريطة</button><button class="btn ghost w mt" onclick="ptEdit()">➕ ضيف أول برج</button><button class="btn ghost w mt" onclick="doImport()">📥 عندي ملف أبراج (KML أو CSV)</button></div>`;
   return `<div class="card"><label><span class="muted" style="font-size:12.5px">البرج:</span><select class="ipt" id="cmp_sel" onchange="dshPick(this.value)"></select></label>
     <div class="g2 mt"><button class="btn" id="cmp_go" onclick="dshGo()"></button><button class="btn ghost" id="cmp_pos"></button></div>
-    <div id="cmp_pm"></div><div id="cmp_warn"></div></div>`;}
+    <div id="cmp_pm"></div><div id="cmp_warn"></div><button class="btn ghost sm w mt" onclick="resetSh()">🔄 ابدأ من جديد</button></div>`;}
 function dshFill(){const S_=$('#cmp_sel');if(!S_)return;const A=dshTargets();if(dshMe())A.sort((a,b)=>a.dm-b.dm);else A.sort((a,b)=>a.n.localeCompare(b.n,'ar'));if(!A.some(x=>x.id===DSH.sel)){DSH.sel=A[0]?A[0].id:null;}
   S_.innerHTML=A.map(x=>`<option value="${x.id}"${x.id===DSH.sel?' selected':''}>🗼 ${esc(x.n)}${x.dm!=null?' — '+dshKm(x.dm):''}</option>`).join('');}
 function dshChips(){const g=$('#cmp_go'),p=$('#cmp_pos');if(g){g.textContent=DSH.on?'⏹ إيقاف':'▶️ شغّل';g.className='btn'+(DSH.on?' ghost':'');}if(p){p.textContent=DSH.man?'📍 ارجع للـ GPS':'📌 من الخريطة';p.onclick=DSH.man?()=>{DSH.man=null;if(!DSH.on)dshGo();dshMoved();}:dshPosMap;}}
@@ -154,7 +165,7 @@ function moreH(){const t=DB.pts.filter(p=>p.k==='t').length,u=upd();return `<div
   <div class="card"><h2>⚙️ الإعدادات</h2><div class="muted" style="font-size:13px;margin-bottom:4px">المظهر</div><div class="seg">${[['auto','تلقائي'],['light','فاتح'],['dark','داكن']].map(([k,l])=>`<button class="${PR.theme===k?'on':''}" onclick="PR.theme='${k}';savePr();theme();draw()">${l}</button>`).join('')}</div>
     <label class="sw"><span>🔊 صوت كل ما قرّبت من البرج</span><input type="checkbox" ${DSH.snd?'checked':''} onchange="DSH.snd=this.checked;dshSave();dshAudio()"></label>
     <label class="sw"><span>🧪 الوضع المتقدم<br><span class="muted" style="font-size:12px">خانات إضافية: التردد، الطاقة، اتجاه البث، المعايرة اليدوية</span></span><input type="checkbox" ${PR.adv?'checked':''} onchange="PR.adv=this.checked;savePr()"></label></div>
-  <div class="card"><h2>💾 أبراجك وسجلك</h2><div class="muted" style="font-size:12.5px">محفوظين بموبايلك بس. إذا مسحت التطبيق بيروحوا، فاعمل نسخة كل فترة.</div><div class="g2 mt"><button class="btn" onclick="doExport()">💾 نسخة احتياطية</button><button class="btn ghost" onclick="doImport()">📥 استرجاع أو استيراد</button></div><button class="btn ghost w mt" onclick="doCsv()">📤 صدّر الأبراج CSV (لإكسل)</button></div>
+  <div class="card"><h2>💾 أبراجك وسجلك</h2><div class="muted" style="font-size:12.5px">محفوظين بموبايلك بس. إذا مسحت التطبيق بيروحوا، فاعمل نسخة كل فترة.</div><div class="g2 mt"><button class="btn" onclick="doExport()">💾 نسخة احتياطية</button><button class="btn ghost" onclick="doImport()">📥 استرجاع أو استيراد</button></div><button class="btn ghost w mt" onclick="doCsv()">📤 صدّر الأبراج CSV (لإكسل)</button><button class="btn ghost w mt" onclick="resetSh()">🔄 ابدأ من جديد (تصفير)</button></div>
   <div class="card"><h2>🗺 الخرائط المحفوظة</h2><div class="muted" style="font-size:13px" id="mr_m">${(N.used()/1048576).toFixed(1)} ميغا</div><button class="btn ghost w mt" onclick="wipeM()">🧹 امسحها</button></div>
   <div class="card"><h2>❓ كيف بستعملها؟</h2><button class="btn ghost w" onclick="guide()">📖 الشرح خطوة خطوة</button></div>
   <div class="card"><h2>📝 بلّغ عن مشكلة أو اقتراح</h2><textarea class="ipt" id="fb_t" rows="3" maxlength="600" placeholder="اكتب شو صار معك"></textarea><button class="btn ghost w mt" onclick="fbSend()">📨 ابعت</button></div>
