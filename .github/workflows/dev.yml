@@ -30,7 +30,7 @@ jobs:
       - name: بناء
         run: |
           set -o pipefail
-          { ./gradlew --no-daemon assembleDebug -Pvc=999 && cp app/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/u.apk" && rm -rf app/build/outputs && ./gradlew --no-daemon assembleDebug; } 2>&1 | tee -a build.log
+          { ./gradlew --no-daemon assembleDebug -Pvc=999 -Pvn=9.9 && cp app/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/u.apk" && rm -rf app/build/outputs && ./gradlew --no-daemon assembleDebug; } 2>&1 | tee -a build.log
           D=$(mktemp -d); cp "$RUNNER_TEMP/u.apk" "$D/u.apk"; cd "$D"; git init -q; git checkout -q -b update-test; git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm test; git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" update-test
           echo "UPD_URL=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$(git rev-parse HEAD)/u.apk" >> "$GITHUB_ENV"; echo "UPD_SHA=$(sha256sum u.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
