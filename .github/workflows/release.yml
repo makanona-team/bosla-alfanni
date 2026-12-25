@@ -33,6 +33,7 @@ jobs:
           fi
           [ "${#SP}" -ge 16 ] || { echo "::error::SIGN_PASS قصيرة: لازم 16 حرف أو أكتر"; exit 1; }
           [ "${#AP}" -ge 10 ] || { echo "::error::ADMIN_PASS قصيرة: لازم 10 أحرف أو أكتر"; exit 1; }
+          [[ "$SP$AP" != *$'\n'* && "$SP$AP" != *$'\r'* ]] || { echo "::error::في سطر جديد زايد بآخر كلمة سر. أعد لصقها بلا سطر فاضي"; exit 1; }
           printf '%s' "$SP$AP" | LC_ALL=C grep -q '[^!-~]' && { echo "::error::كلمات السر لازم تكون أحرف إنكليزية وأرقام بس، بلا فراغات وبلا سطر جديد"; exit 1; }
           [ "$SP" != "$AP" ] || { echo "::error::SIGN_PASS و ADMIN_PASS لازم يكونوا مختلفين"; exit 1; }
           echo "go=yes" >> "$GITHUB_OUTPUT"
@@ -108,12 +109,13 @@ jobs:
         env: { BOSLA_PASS: '${{ secrets.SIGN_PASS }}' }
         run: |
           set -euo pipefail
-          A="Bosla-$VN.apk"
-          if gh release download "v$VN" -R "$GITHUB_REPOSITORY" -p "$A" 2>/dev/null; then echo "النسخة $VN موجودة، ما ببنيها من جديد"
+          A="Bosla-$VN.apk"; BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          code(){ C=$("$BT/aapt2" dump badging "$1" | sed -n "1s/.*versionCode='\([0-9]*\)'.*/\1/p"); [ "$C" = "$VC" ] || { echo "::error::ملف $VN رقمه الداخلي $C والمطلوب $VC. لازم يزيدوا versionName و versionCode سوا"; exit 1; }; }
+          if gh release download "v$VN" -R "$GITHUB_REPOSITORY" -p "$A" 2>/dev/null; then echo "النسخة $VN موجودة، ما ببنيها من جديد"; code "$A"
           else
             ./gradlew --no-daemon assembleRelease 2>&1 | tee -a build.log
             cp app/build/outputs/apk/release/*.apk "$A"
-            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); "$BT/apksigner" verify --min-sdk-version 26 "$A"
+            code "$A"; "$BT/apksigner" verify --min-sdk-version 26 "$A"
             unzip -p "$A" 'classes*.dex' | grep -a "$BOSLA_API" > /dev/null || { echo "::error::عنوان السيرفر مو جوّا التطبيق"; exit 1; }
             node ci/notes.mjs users > notes.md
             gh release create "v$VN" "$A" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "بوصلة الفني $VN" --notes-file notes.md

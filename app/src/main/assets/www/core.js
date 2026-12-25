@@ -46,15 +46,17 @@ function dshFeed(h,now){const R=DSH.raw;R.push([now,h]);while(R.length&&now-R[0]
   if(DSH.cap){DSH.cap.v.push(h);}}
 // متوسط قراءات فترة: {h,sd}
 function dshMean(L){let s=0,c=0;L.forEach(x=>{s+=Math.sin(x*D2R);c+=Math.cos(x*D2R);});const h=n360(Math.atan2(s,c)*R2D),sd=Math.sqrt(L.reduce((t,x)=>t+n180(x-h)**2,0)/Math.max(1,L.length));return {h,sd,n:L.length};}
-async function dshTake(sec,el){if(!DSH.on||DSH.hdAt==null||Date.now()-DSH.hdAt>2000)throw 'شغّل البوصلة أول';if(DSH.cap)throw 'في قراءة شغّالة';DSH.cap={v:[]};
+async function dshTake(sec,el){if(!DSH.on||DSH.hdAt==null||Date.now()-DSH.hdAt>2000)throw 'شغّل البوصلة أول';if(DSH.cap)throw 'في قراءة شغّالة';if(dshFar())throw 'موقعك محطوط من الخريطة ومو مكانك هلق. اضغط «📍 ارجع للـ GPS»';if(Date.now()-(DSH.ironAt||0)<12000&&Date.now()-(DSH.force||0)>30000){DSH.force=Date.now();throw dshIron()?'في حديد أو مغناطيس قريب. ابعد متر، وشيل كفر الموبايل إذا فيه مغناطيس. إذا ضل التنبيه اضغط مرة تانية':'هلق بعدت عن الحديد، استنى 12 ثانية ليهدا الحساس وأعد';}DSH.cap={v:[]};
   try{for(let i=sec;i>0;i--){if(el)el.textContent='⏳ ثبّت إيدك… '+i;await new Promise(r=>setTimeout(r,1000));if(DSH.tab!=='aim')throw 'توقفت';}
     if(DSH.cap.v.length<4)throw 'الحساس ما عم يعطي قراءات كفاية';const m=dshMean(DSH.cap.v);if(m.sd>8)throw 'القراءة مو ثابتة (± '+Math.round(m.sd)+'°). ثبّت إيدك أو ابعد عن الحديد وأعد';return m;}finally{DSH.cap=null;}}
 async function dshLock(){const b=$('#cmp_lk'),r=$('#cmp_lkr');try{const m=await dshTake(5,b);DSH.lock={h:n360(m.h+dshDecNow()+(dshCalOk()?DSH.cal.o:0)),sd:m.sd};}catch(e){DSH.lock=null;if(r)r.innerHTML=`<div class="rec bad" style="margin-top:8px">${esc(String(e))}</div>`;if(b)b.textContent='📌 ثبّت القراءة (متوسط 5 ثواني)';return;}buzz(120);dshLockUi();}
 function dshLockUi(){const b=$('#cmp_lk'),r=$('#cmp_lkr'),T=dshT(),k=DSH.lock;if(b)b.textContent='📌 ثبّت القراءة (متوسط 5 ثواني)';if(!r)return;if(!k){r.innerHTML='';return;}const df=T&&T.br!=null?n180(T.br-k.h):null;
   r.innerHTML=`<div class="rec ${df!=null&&Math.abs(df)<=3?'ok':''}" style="margin-top:8px">الاتجاه المتوسط: <b>${k.h.toFixed(1)}°</b> (ثبات ± ${k.sd.toFixed(1)}°)${df==null?'':Math.abs(df)<=1?'<br>✅ على البرج تماماً':`<br>لازم تلف <b>${df>0?'يمين':'يسار'} ${dshDg(df)}</b>`}</div>`;}
 /* المعايرة */
-function dshCalOk(){const c=DSH.cal;if(!c)return false;if(c.mode!==DSH.mode)return false;if(Date.now()-c.t>30*60000)return false;return !(DSH.pos&&c.pos&&dshDist(DSH.pos,c.pos)>50+(DSH.acc||0));}
-function dshCalWhy(){const c=DSH.cal;if(!c)return '';if(Date.now()-c.t>30*60000)return 'مرّت نص ساعة على المعايرة، أعدها';if(DSH.pos&&c.pos&&dshDist(DSH.pos,c.pos)>50+(DSH.acc||0))return 'بعدت عن مكان المعايرة، أعدها';if(c.mode!==DSH.mode)return c.mode==='top'?'المعايرة كانت والموبايل مسطّح، رجّعه مسطّح':'المعايرة كانت والموبايل واقف، وقّفه';return '';}
+/* شدة المجال تغيّرت عن وقت المعايرة = حديد قرّب أو بعد، فالتصحيح ما عاد يصلح */
+const dshShift=()=>{const c=DSH.cal;return !!(c&&c.f>0&&DSH.mg>0&&Math.abs(DSH.mg/c.f-1)>.18);};
+function dshCalOk(){const c=DSH.cal;if(!c)return false;if(c.mode!==DSH.mode)return false;if(dshShift())return false;if(Date.now()-c.t>30*60000)return false;return !(DSH.pos&&c.pos&&dshDist(DSH.pos,c.pos)>50+(DSH.acc||0));}
+function dshCalWhy(){const c=DSH.cal;if(!c)return '';if(dshShift())return 'المجال حواليك تغيّر عن وقت المعايرة، أعدها';if(Date.now()-c.t>30*60000)return 'مرّت نص ساعة على المعايرة، أعدها';if(DSH.pos&&c.pos&&dshDist(DSH.pos,c.pos)>50+(DSH.acc||0))return 'بعدت عن مكان المعايرة، أعدها';if(c.mode!==DSH.mode)return c.mode==='top'?'المعايرة كانت والموبايل مسطّح، رجّعه مسطّح':'المعايرة كانت والموبايل واقف، وقّفه';return '';}
 function dshCalBar(){const B=$('#cmp_cal');if(!B)return;const c=DSH.cal;
   B.innerHTML=`<div class="muted" style="font-size:12.5px">وجّه الموبايل على شي <b>شايفه بعينك</b> وبعيد 300 متر أو أكتر، والبوصلة بتصلّح انحرافها. ما لازم يكون نفس البرج اللي بدك ياه.</div>
     ${c?`<div class="rec ok" style="margin-top:8px">آخر معايرة على ${esc(c.n)}، التصحيح ${c.o>=0?'+':'−'}${dshDg(c.o)} <a style="cursor:pointer;text-decoration:underline" onclick="DSH.cal=null;dshCalBar()">إلغاء</a></div>`:''}
@@ -67,7 +69,7 @@ async function dshCalDo(br,n,dm){const b=$('#cc_b'),M=$('#cc_m'),t0=b.textConten
   let m;const md=DSH.mode;try{m=await dshTake(4,b);}catch(e){return bad(String(e));}if(md!==DSH.mode)return bad('غيّرت وضعية الموبايل بنص القراءة، أعد');
   if(br==='sun'){const p=DSH.pos||DSH.man;br=dshSun(Date.now()-2000,p[0],p[1]).az;}
   const o=n180(br-m.h-dshDecNow());if(Math.abs(o)>35)return bad(`الفرق ${Math.round(Math.abs(o))}° وهاد كبير كتير. يا إما موجّه على شي تاني، يا إما في حديد قريب`);
-  buzz(120);DSH.cal={o,t:Date.now(),pos:DSH.pos?DSH.pos.slice():null,n,mode:md};DSH.lock=null;dshCalBar();dshLockUi();}
+  buzz(120);DSH.cal={o,f:DSH.mg,t:Date.now(),pos:DSH.pos?DSH.pos.slice():null,n,mode:md};DSH.lock=null;dshCalBar();dshLockUi();}
 /* GPS: متوسط موزون بالدقة طول ما إنت واقف */
 function dshGps(la,lo,ac){const f=DSH.fix,w=1/Math.max(3,ac)**2;if(!f||dshDist([f.la,f.lo],[la,lo])>Math.max(25,2*Math.max(ac,f.a)))DSH.fix={la,lo,w,a:ac,n:1};
   else{const W=Math.min(f.w,40/9)+w;f.la+=(la-f.la)*w/W;f.lo+=(lo-f.lo)*w/W;f.w=W;f.a=Math.min(f.a,ac);f.n++;}
@@ -78,15 +80,15 @@ function dshDraw(){const rose=$('#cmp_rose'),arr=$('#cmp_arr');if(!rose)return;c
   dshSet('cmp_hd',hd==null||stale?'غير متوفر':`${Math.round(hd)}° ${dshDirN(hd)}`);
   dshSet('cmp_ac',DSH.man?'من الخريطة':DSH.acc==null?'—':'± '+Math.round(DSH.acc)+' م');
   const dc=dshDecNow(),why=dshCalWhy();
-  dshSet('cmp_q',!DSH.on||stale?`تصحيح الشمال ${dc>=0?'+':'−'}${dshDg(dc)} تلقائي`:dshIron()?'🧲 في حديد أو مغناطيس قريب: ابعد متر وأعد':js>5?'🔴 في تشويش: ابعد عن الحديد والصحن':DSH.mac===0||DSH.mac===1?'🟡 دقة الحساس ضعيفة: حرّك الموبايل برسم رقم 8':cal?`🟢 معاير على ${DSH.cal.n}`:why?'🟡 '+why:'🟡 بلا معايرة، الخطأ ممكن يوصل 10°');
+  dshSet('cmp_q',!DSH.on||stale?`تصحيح الشمال ${dc>=0?'+':'−'}${dshDg(dc)} تلقائي`:dshFar()?'🔴 موقعك من الخريطة مو مكانك':DSH.iron&&!cal?'🧲 في حديد أو مغناطيس قريب: ابعد متر':!cal&&Date.now()-(DSH.ironAt||0)<12000?'⏳ استنى شوي ليهدا الحساس بعد الحديد':js>5?'🔴 في تشويش: ابعد عن الحديد والصحن':DSH.mac===0||DSH.mac===1?'🟡 دقة الحساس ضعيفة: حرّك الموبايل برسم رقم 8':cal?`🟢 معاير على ${DSH.cal.n}`:why?'🟡 '+why:'🟡 بلا معايرة، الخطأ ممكن يوصل 10°');
   dshSet('cmp_md',!DSH.on||stale?'':DSH.mode==='top'?'الموبايل مسطّح: وجّه رأسه على البرج':'الموبايل واقف: وجّه ضهره (الكاميرا) على البرج');
   if(!T||T.br==null){dshSet('cmp_az','—');dshSet('cmp_dm','—');dshSet('cmp_big',DSH.on?(dshMe()?'اختار برج':'⏳ بانتظار الـ GPS…'):'اضغط «▶️ شغّل البوصلة والـ GPS»');if(arr)arr.style.opacity=.25;dshTiltUi(1);return;}
   dshSet('cmp_az',`${T.br.toFixed(1)}° ${dshDirN(T.br)}`);dshSet('cmp_dm',dshKm(T.dm));dshTiltUi(1);
   if(hd==null||stale){dshRot('cmp_arr',T.br);arr.style.opacity=.6;dshSet('cmp_big',`البرج باتجاه ${dshDirN(T.br)} (${Math.round(T.br)}°)`);return;}
-  const df=n180(T.br-hd),ad=Math.abs(df),ok=DSH.ok?ad<=3.5:ad<=2.5,near=ad<=15;DSH.ok=ok;
+  const df=n180(T.br-hd),ad=Math.abs(df),far=dshFar(),ok=!far&&(DSH.ok?ad<=3.5:ad<=2.5),near=ad<=15;DSH.ok=ok;
   dshRot('cmp_arr',T.br-hd);arr.style.opacity=1;
   const c=ok?'var(--ok)':near?'var(--warn)':'var(--turk)';$('#cmp_al').style.stroke=c;$('#cmp_ah').style.fill=c;
-  dshSet('cmp_big',ok?(cal?'✅ موجّه على البرج':'✅ قريب من البرج'):df>0?`↻ لف يمين ${Math.round(ad)}°`:`↺ لف يسار ${Math.round(ad)}°`);
+  dshSet('cmp_big',far?'⚠️ صحّح موقعك أول':ok?(cal?'✅ موجّه على البرج':'✅ قريب من البرج'):df>0?`↻ لف يمين ${Math.round(ad)}°`:`↺ لف يسار ${Math.round(ad)}°`);
   const big=$('#cmp_big');if(big)big.style.color=ok?'var(--ok)':'';
   if(DSH.snd&&DSH.ac&&!off('beep')){const now=Date.now(),gap=ok?140:near?120+ad*30:ad<60?500+ad*15:0;if(gap&&now-DSH.beepAt>gap){DSH.beepAt=now;dshBeep(ok?1320:near?990:660,ok?110:70);}}}
 /* ---------- ⛰ التضاريس ---------- */
@@ -96,7 +98,7 @@ async function dshElev(la,lo){const n=256*2**DZ,X=(lo+180)/360*n-.5,s=Math.sin(l
 /* يحسب الطريق: أرض + انحناء الأرض + عوائق يدوية، وخط النظر ومنطقة فرينل */
 async function dshCalcPath(me,T,my){const to=[T.la,T.lo],D=dshDist(me,to),n=Math.max(24,Math.min(400,Math.round(D/25))),g=[];
   for(let i=0;i<=n;i++){const t=i/n;g.push(await dshElev(me[0]+(to[0]-me[0])*t,me[1]+(to[1]-me[1])*t));}
-  const X=dshH(T.id),g1=DSH.myg!=null?DSH.myg:g[0],g2=X.g!=null?X.g:g[n],h1=g1+my,h2=g2+dshMast(T.id);
+  const X=dshH(T.id),g1=dshMyg()!=null?dshMyg():g[0],g2=X.g!=null?X.g:g[n],h1=g1+my,h2=g2+dshMast(T.id);
   const ob=dshX().o.map(o=>{const p=[o.la,o.lo],a=dshDist(me,p),th=n180(dshBear(me,p)-dshBear(me,to))*D2R,al=a*Math.cos(th),x=Math.abs(a*Math.sin(th));return x<=(o.w||15)&&al>5&&al<D-5?{t:al/D,h:o.h,n:o.n}:null;}).filter(Boolean);
   return dshEval(D,g,h1,h2,ob,DSH.ghz);}
 function dshEval(D,g,h1,h2,ob,ghz){const n=g.length-1,P=[],one=(t,gr,o)=>{const d1=t*D,d2=D-d1,bu=d1*d2/(2*DKR),ln=h1+(h2-h1)*t,F=17.32*Math.sqrt(d1/1000*d2/1000/(ghz*D/1000)),top=gr+bu+(o?o.h:0);return {t,d:d1,gr:gr+bu,top,ln,F,need:.6*F,cl:ln-top,o:o?o.n||'عائق':''};};
@@ -104,7 +106,7 @@ function dshEval(D,g,h1,h2,ob,ghz){const n=g.length-1,P=[],one=(t,gr,o)=>{const 
   const O=ob.map(o=>{const f=o.t*n,i=Math.min(n-1,Math.floor(f));return one(o.t,g[i]+(g[i+1]-g[i])*(f-i),o);});
   const C=P.filter(p=>p.t>skip&&p.t<1-skip).concat(O);let w=null,up=0,upT=0;C.forEach(p=>{const m=p.cl-p.need;if(!w||m<w.cl-w.need)w=p;if(m<0){up=Math.max(up,-m/(1-p.t));upT=Math.max(upT,-m/p.t);}});
   const st=!w?'ok':w.cl<0?'bad':w.cl<w.need?'warn':'ok';return {D,P,O,w,st,up,upT,h1,h2,g1:g[0],g2:g[n],tilt:(Math.atan((h2-h1)/D)-D/(2*DKR))*R2D};}
-function dshKey(T){const m=dshMe();return m&&T?[m[0].toFixed(4),m[1].toFixed(4),T.id,DSH.my,DSH.myg,DSH.ghz,JSON.stringify(dshH(T.id)),dshX().o.length].join('|'):'';}
+function dshKey(T){const m=dshMe();return m&&T?[m[0].toFixed(4),m[1].toFixed(4),T.id,DSH.my,dshMyg(),DSH.ghz,JSON.stringify(dshH(T.id)),dshX().o.length].join('|'):'';}
 async function dshNeed(){const T=dshT(),me=dshMe();if(!T||!me)return null;const k=dshKey(T);if(DSH.path&&DSH.pk===k)return DSH.path;if(DSH.pw===k)return null;DSH.pw=k;try{const p=await dshCalcPath(me,T,DSH.my);DSH.path=p;DSH.pk=k;DSH.perr='';return p;}catch(e){DSH.perr='ما قدرت أجيب خريطة الارتفاعات. لازم نت لأول مرة';DSH.perrAt=Date.now();return null;}finally{DSH.pw='';}}
 function dshTiltTx(p){const a=p.tilt;return Math.abs(a)<.15?'الصحن مستوي تماماً (0°)':`${a>0?'ارفع':'نزّل'} الصحن ${dshDg(a)}`;}
 function dshTiltUi(q){const B=$('#cmp_tl'),T=dshT();if(!B)return;const k=dshKey(T);if(q&&DSH.tk===k+'|'+DSH.pk+'|'+(DSH.perr||'')&&B.innerHTML)return;
@@ -152,7 +154,7 @@ const dshDecNow=()=>{const f=dshFld();return f?f.d:0;};
 /* 🧲 حديد قريب: الشدة المقاسة بعيدة عن الطبيعي بأكثر من 20% (مع هامش رجوع) */
 function dshIron(){const f=dshFld();if(!f||!(DSH.mg>0)){DSH.iron=0;return null;}const r=Math.abs(DSH.mg/f.f-1);DSH.iron=DSH.iron?r>.15:r>.2;return DSH.iron?DSH.mg/f.f:null;}
 /* من التطبيق: متجه رأس الموبايل (t) ومتجه ضهره (b) = شرق، شمال مغناطيسي، أعلى */
-function S(tx,ty,tz,bx,by,bz,ac,mg){const now=Date.now(),cl=x=>Math.max(-1,Math.min(1,x));DSH.mac=ac;DSH.mg=mg;
+function S(tx,ty,tz,bx,by,bz,ac,mg){const now=Date.now(),cl=x=>Math.max(-1,Math.min(1,x));DSH.mac=ac;DSH.mg=mg;if(dshIron())DSH.ironAt=now;
   const p=Math.asin(cl(bz))*R2D,dt=Math.min(.5,(now-(DSH.pitAt||now))/1000);DSH.pit=DSH.pit==null?p:DSH.pit+(p-DSH.pit)*(1-Math.exp(-dt/(Math.abs(p-DSH.pit)>5?.12:.5)));DSH.pitAt=now;
   const el=Math.asin(cl(tz))*R2D,flip=bz>0;
   if(DSH.mode==='top'?(el>58||flip):(el<46&&!flip)){DSH.mode=DSH.mode==='top'?'cam':'top';DSH.fs=DSH.sl=null;DSH.raw=[];}
@@ -163,6 +165,10 @@ const demKeys={};
 async function dshTile(x,y){const k=x+'_'+y;if(DSH.dem[k])return DSH.dem[k];
   return DSH.dem[k]=(async()=>{const r=await fetch(`/dem/${x}/${y}.png`);if(!r.ok)throw 'dem';
     const bm=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(bm,0,0);const p=g.getImageData(0,0,256,256).data,H=new Float32Array(65536);for(let i=0;i<65536;i++)H[i]=p[i*4]*256+p[i*4+1]+p[i*4+2]/256-32768;return H;})().catch(e=>{delete DSH.dem[k];throw e;});}
+/* ارتفاع أرضك المكتوب بإيدك صالح لنفس المكان وبالوضع المتقدم بس */
+function dshMyg(){const m=dshMe();return PR.adv&&DSH.myg!=null&&DSH.mygAt&&m&&dshDist(m,DSH.mygAt)<60?DSH.myg:null;}
+/* الموقع المأخوذ من الخريطة بعيد عن مكانك الحقيقي؟ */
+const dshFar=()=>!!(DSH.man&&DSH.pos&&dshDist(DSH.man,DSH.pos)>Math.max(50,2*(DSH.acc||0)));
 const dshX=()=>({o:DB.obs,j:DB.jobs});
 const dshH=id=>DB.pts.find(p=>p.id===id)||{};
 const dshMast=id=>dshH(id).m!=null?dshH(id).m:12;
@@ -172,7 +178,7 @@ function dshPathH(){const T=dshT(),X=T?dshH(T.id):{},A=PR.adv;return `<div class
     <label class="inl"><span>صحن البرج عن الأرض (متر)${X.m==null?'<br><span style="font-size:12px;color:var(--warn)">تقديري، اكتبه مرة وبينحفظ</span>':''}</span><input class="ipt" id="pt_t" inputmode="decimal" value="${X.m!=null?X.m:''}" placeholder="12"></label>
     <div>${dshBandH()}</div>
     ${A?`<label class="inl"><span>أرض البرج عن سطح البحر<br><span style="font-size:12px" class="muted">فاضي = من الخريطة</span></span><input class="ipt" id="pt_g" inputmode="decimal" value="${X.g!=null?X.g:''}" placeholder="تلقائي"></label>
-    <label class="inl"><span>أرضك عن سطح البحر<br><span style="font-size:12px" class="muted">فاضي = من الخريطة</span></span><input class="ipt" id="pt_mg" inputmode="decimal" value="${DSH.myg!=null?DSH.myg:''}" placeholder="تلقائي"></label>
+    <label class="inl"><span>أرضك عن سطح البحر<br><span style="font-size:12px" class="muted">فاضي = من الخريطة</span></span><input class="ipt" id="pt_mg" inputmode="decimal" value="${dshMyg()!=null?dshMyg():''}" placeholder="تلقائي"></label>
     <label class="inl"><span>التردد (GHz)</span><input class="ipt" id="pt_f" inputmode="decimal" value="${DSH.ghz}"></label>`:''}</div>
     <button class="btn w mt" onclick="dshHSave()">💾 احفظ واحسب</button><div id="pt_s" style="font-size:12.5px;margin-top:6px"></div></div>
   <div class="card"><h2>🌳 عوائق تعرفها <span class="m">بناية أو شجرة</span></h2><div class="muted" style="font-size:12.5px">خريطة الأرض ما بتشوف البنايات والشجر. ضيف اللي واقف بالطريق.</div><div id="pt_ob"></div></div>
@@ -181,7 +187,7 @@ const BANDS=[[2.4,'2.4'],[5.5,'5'],[6.2,'6'],[60,'60']];
 const dshBandH=()=>`<span style="font-size:13.5px">التردد (غيغا)</span><div class="seg" style="margin-top:4px">${BANDS.map(([f,l])=>`<button class="${Math.abs(DSH.ghz-f)<(f<3?.3:f<60?.45:8)?'on':''}" onclick="dshBand(${f})">${l}</button>`).join('')}</div>`;
 function dshBand(f){DSH.ghz=f;dshSave();draw();}
 async function dshHSave(){const T=dshT(),S_=$('#pt_s'),v=(id,a,b)=>{const e=$('#'+id);return e?dshNum(e.value,a,b):undefined;},m=v('pt_m',0,300),t=v('pt_t',0,300),g=v('pt_g',-450,6000),mg=v('pt_mg',-450,6000),f=v('pt_f',1,90);
-  if([m,t,g,mg,f].some(Number.isNaN)||m==null||f===null){S_.textContent='❌ في رقم مو صحيح';return;}DSH.my=m;if(f!==undefined)DSH.ghz=f;if(mg!==undefined)DSH.myg=mg;
+  if([m,t,g,mg,f].some(Number.isNaN)||m==null||f===null){S_.textContent='❌ في رقم مو صحيح';return;}DSH.my=m;if(f!==undefined)DSH.ghz=f;if(mg!==undefined){DSH.myg=mg;DSH.mygAt=dshMe();}
   if(T){const p=dshH(T.id);if(t==null)delete p.m;else p.m=t;if(g!==undefined){if(g==null)delete p.g;else p.g=g;}}
   dshSave();save();dshTab('path');const s=$('#pt_s');if(s)s.textContent='✅ انحفظ';}
 function dshObs(){const B=$('#pt_ob');if(!B)return;B.innerHTML=DB.obs.map(o=>`<div class="row"><div class="nm"><b>${esc(o.n||'عائق')}</b><span>${o.h} م</span></div><button class="btn ghost sm" onclick="dshObDel('${o.id}')">🗑</button></div>`).join('')+`<button class="btn ghost w mt" onclick="dshObAdd()">➕ ضيف عائق</button>`;}
@@ -227,9 +233,9 @@ const dshOpt=s=>{let h='',b='';DANT.forEach(a=>{if(a[0]!==b){h+=(b?'</optgroup>'
 function dshRsl(D,ghz,tx,ga,gc){const km=Math.max(.02,D/1000);return tx+ga+gc-(20*Math.log10(km)+20*Math.log10(ghz*1000)+32.44)-2-(ghz>57&&ghz<66?15*km:0);}
 function dshJobH(){const T=dshT(),X=T?dshH(T.id):{},A=PR.adv,ta=X.a||'قطاعي 120°';return `<div class="card"><h2>📶 الإشارة المتوقعة</h2>${off('sig')?OFFMSG:`<div class="frm">
     <label><span>صحن الزبون</span><select class="ipt" id="sg_c" onchange="dshAnt()">${dshOpt(DSH.ct)}</select></label>
-    ${DSH.ct===CUS?`<label class="inl"><span>كسب صحن الزبون (dBi)</span><input class="ipt" id="sg_cg" inputmode="decimal" value="${DSH.cg??20}" onchange="dshAnt()"></label>`:''}
+    ${DSH.ct===CUS?`<label class="inl"><span>كسب صحن الزبون (dBi)</span><input class="ipt" id="sg_cg" inputmode="decimal" value="${DSH.cg!=null?DSH.cg:20}" onchange="dshAnt()"></label>`:''}
     <label><span>جهاز البرج</span><select class="ipt" id="sg_a" onchange="dshAnt()">${dshOpt(ta)}</select></label>
-    ${ta===CUS?`<label class="inl"><span>كسب جهاز البرج (dBi)</span><input class="ipt" id="sg_ag" inputmode="decimal" value="${X.ag??20}" onchange="dshAnt()"></label>`:''}
+    ${ta===CUS?`<label class="inl"><span>كسب جهاز البرج (dBi)</span><input class="ipt" id="sg_ag" inputmode="decimal" value="${X.ag!=null?X.ag:20}" onchange="dshAnt()"></label>`:''}
     ${A?`<label class="inl"><span>طاقة إرسال البرج (dBm)</span><input class="ipt" id="sg_p" inputmode="decimal" value="${X.tx!=null?X.tx:22}" onchange="dshAnt()"></label>`:''}
     <div>${dshBandH()}</div>
     <label class="inl"><span>الإشارة اللي طلعت معك</span><input class="ipt" id="sg_r" inputmode="text" dir="ltr" placeholder="-58" oninput="DSH.sg=this.value;dshSig()" value="${esc(DSH.sg||'')}"></label></div>`}<div id="sg_o" class="mt"></div></div>
@@ -239,7 +245,7 @@ function dshJobH(){const T=dshT(),X=T?dshH(T.id):{},A=PR.adv,ta=X.a||'قطاعي
 function dshAnt(){const T=dshT(),v=(id,a,b)=>{const e=$('#'+id);return e?dshNum(e.value,a,b):undefined;},cg=v('sg_cg',0,60),ag=v('sg_ag',0,60),tx=v('sg_p',-10,40);
   if([cg,ag,tx].some(Number.isNaN)){toast('في رقم مو صحيح');return;}DSH.ct=$('#sg_c').value;if(cg!=null)DSH.cg=cg;if(T){const p=dshH(T.id);p.a=$('#sg_a').value;if(ag!=null)p.ag=ag;if(tx!=null)p.tx=tx;save();}dshSave();draw();}
 function dshSig(){const O=$('#sg_o'),T=dshT(),Bk=$('#sg_b');if(!O)return;if(!T||T.dm==null){O.innerHTML=Bk.innerHTML='<div class="muted">لازم موقعك والبرج أول.</div>';return;}
-  if(!off('sig')){const X=dshH(T.id),ga=dshGain(X.a||'قطاعي 120°',X.ag)??19,gc=dshGain(DSH.ct,DSH.cg)??23,r=dshNeg($('#sg_r').value),e=Math.round(dshRsl(T.dm,DSH.ghz,X.tx!=null?X.tx:22,ga,gc));
+  if(!off('sig')){const X=dshH(T.id),ga=dshGain(X.a||'قطاعي 120°',X.ag)||19,gc=dshGain(DSH.ct,DSH.cg)||23,r=dshNeg($('#sg_r').value),e=Math.round(dshRsl(T.dm,DSH.ghz,X.tx!=null?X.tx:22,ga,gc));
   let t=`<div class="rec">لازم تطلع معك حوالي <b dir="ltr">${e} dBm</b> على ${dshKm(T.dm)}${e<-72?'<br>⚠️ ضعيفة من أساسها، بدها صحن أقوى أو برج أقرب':''}</div>`;
   if(r!=null){const d=e-r;t+=d<=5?`<div class="rec ok mt">✅ التوجيه ممتاز${d<-6?' (أقوى من المتوقع، تأكد من نوع الأجهزة)':''}</div>`:d<=11?`<div class="rec mt" style="border-color:var(--warn)">🟡 ناقصك ${d} dB. حرّك الصحن شوي شوي يمين ويسار، وبعدها فوق وتحت.</div>`:`<div class="rec bad mt">🔴 ناقصك ${d} dB، وهاد كتير. غالباً ماسك <b>طرف الشعاع</b> مو نصه، أو في عائق. لف 10° لكل جهة ودوّر على قمة أقوى.</div>`;}
   O.innerHTML=t+'<div class="muted" style="font-size:12px;margin-top:4px">تقديري: كسب الأجهزة من مواصفات الشركات والطريق مكشوف.</div>';}

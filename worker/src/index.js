@@ -19,6 +19,7 @@ async function isAdm(env, t) { const m = /^(\d{13})\.([0-9a-f]{64})$/.exec(t || 
 async function body(q, max = 16384) { const t = await q.text(); if (t.length > max) throw 'big'; const j = JSON.parse(t || '{}'); if (!j || typeof j !== 'object') throw 'bad'; return j; }
 const day = (t = Date.now()) => new Date(t + 3 * 36e5).toISOString().slice(0, 10);
 
+const nextDigest = () => { const d = new Date(); d.setUTCHours(17, 7, 0, 0); return d.getTime() <= Date.now() + 6e4 ? d.getTime() + 864e5 : d.getTime(); };
 let mem = null, memAt = 0;   // الإعدادات العامة بالذاكرة دقيقة، حتى ما نقرا القاعدة مع كل فتحة
 
 export default {
@@ -56,8 +57,7 @@ export default {
       }
       return J({ err: '404' }, 404);
     } catch (e) { return J({ err: e === 'big' || e === 'bad' || e instanceof SyntaxError ? 'bad' : 'server' }, e === 'big' || e === 'bad' || e instanceof SyntaxError ? 400 : 500); }
-  },
-  async scheduled(_, env) { const t = await env.DB.get(env.DB.idFromName('main')).digest(); if (t) await tg(env, t); }
+  }
 };
 
 /* احتياط لخريطة الارتفاعات إذا أمازون محجوب عند المستخدم */
@@ -72,6 +72,7 @@ async function tg(env, t) { if (!env.TG_BOT_TOKEN || !env.TG_CHAT_ID) return; tr
 export class Hub extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.q = ctx.storage.sql;
+    if (env.TG_BOT_TOKEN && ctx.storage.getAlarm) ctx.blockConcurrencyWhile(async () => { if (await ctx.storage.getAlarm() == null) await ctx.storage.setAlarm(nextDigest()); });
     this.q.exec(`CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY,v TEXT);
       CREATE TABLE IF NOT EXISTS builds(code INTEGER PRIMARY KEY,ver TEXT,url TEXT,sha TEXT,size INTEGER,notes TEXT,dev TEXT,t INTEGER);
       CREATE TABLE IF NOT EXISTS dev(id TEXT PRIMARY KEY,first INTEGER,last INTEGER,code INTEGER,ver TEXT,model TEXT,sdk INTEGER) WITHOUT ROWID;
@@ -81,6 +82,8 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS fb(id INTEGER PRIMARY KEY AUTOINCREMENT,t INTEGER,ver TEXT,model TEXT,m TEXT);
       CREATE TABLE IF NOT EXISTS ip(h TEXT PRIMARY KEY,n INTEGER,t INTEGER) WITHOUT ROWID;`);
   }
+  /* ملخص يومي الساعة 8 مساءً بتوقيت سوريا (منبّه داخلي، ما بيستهلك من حد الـ cron المشترك) */
+  async alarm() { const t = this.digest(); if (t) await tg(this.env, t); await this.ctx.storage.setAlarm(nextDigest()); }
   all(s, ...a) { return this.q.exec(s, ...a).toArray(); }
   one(s, ...a) { return this.all(s, ...a)[0]; }
   get(k, d) { const r = this.one('SELECT v FROM kv WHERE k=?', k); return r ? JSON.parse(r.v) : d; }

@@ -16,6 +16,7 @@ android {
         targetSdk 34
         versionCode 100
         versionName '1.0'
+        if (project.hasProperty('vc')) { versionCode project.property('vc') as int; versionName '9.9' }   // لفحص التحديث بس
         buildConfigField 'String', 'API_URL', "\"${apiUrl}\""
     }
     buildFeatures { buildConfig true }

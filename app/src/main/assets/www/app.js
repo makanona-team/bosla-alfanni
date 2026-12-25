@@ -22,7 +22,7 @@ function save(){const ok=N.save('db',JSON.stringify(DB));if(!ok)toast('⚠️ م
 const PR=Object.assign({theme:'auto',adv:false},parse(N.load('pref'),{}));
 const savePr=()=>N.save('pref',JSON.stringify(PR));
 const DSH={sel:null,snd:false,on:false,pos:null,acc:null,hd:null,ac:null,beepAt:0,ok:false,tab:'aim',my:4,ghz:5.5,ct:'LiteBeam 5AC-23',man:null,zero:0,raw:[],fs:null,sl:null,mode:'top',jit:0,pit:null,cal:null,lock:null,fix:null,rot:{},dem:{},path:null,pk:'',lv:false,cap:null};
-const DK=['sel','snd','my','myg','ghz','ct','cg','man','zero'];
+const DK=['sel','snd','my','myg','mygAt','ghz','ct','cg','man','zero'];
 (o=>DK.forEach(k=>{if(o[k]!=null)DSH[k]=o[k];}))(PR.d||{});
 function dshSave(){PR.d={};DK.forEach(k=>{if(DSH[k]!=null)PR.d[k]=DSH[k];});savePr();}
 const dshMe=()=>DSH.man||DSH.pos;
@@ -69,12 +69,13 @@ function dshMoved(){DSH.path=null;DSH.pk='';DSH.lock=null;dshSave();draw();}
 const GEM={off:['الـ GPS مسكّر بالموبايل','gps','افتح إعدادات الموقع'],perm:['لازم تسمح للتطبيق يعرف موقعك، وإلا ما بيعرف اتجاه البرج','ask','اسمح'],never:['الموقع ممنوع عن التطبيق. اسمحله من الإعدادات','app','افتح الإعدادات'],coarse:['الموقع «التقريبي» ما بيكفي للتوجيه. اختار «دقيق»','app','افتح الإعدادات']};
 function dshWarn(){const W=$('#cmp_warn');if(!W)return;let h='';if(!INFO.mag)h+='<div class="rec bad mt">هالموبايل ما فيه حساس بوصلة. فيك تستعمل الطريق والأبراج، والاتجاه بتاخدو من بوصلة تانية.</div>';
   const g=GEM[DSH.ge];if(DSH.on&&g&&!DSH.man)h+=`<div class="rec mt" style="border-color:var(--warn)">⚠️ ${g[0]}<button class="btn sm w mt" onclick="${g[1]==='ask'?'N.start()':`N.settings('${g[1]}')`}">${g[2]}</button></div>`;
+  if(dshFar())h+=`<div class="rec bad mt"><b>⚠️ موقعك محطوط من الخريطة، وهو بعيد ${dshKm(dshDist(DSH.man,DSH.pos))} عن مكانك هلق.</b> الاتجاه رح يطلع غلط.<button class="btn sm w mt" onclick="DSH.man=null;dshMoved()">📍 استعمل الـ GPS</button></div>`;
   if(DSH.on&&DSH.mock)h+='<div class="rec bad mt">⚠️ في تطبيق موقع وهمي شغّال، فالاتجاه رح يطلع غلط.</div>';W.innerHTML=h;}
 function dshGo(){if(DSH.on)dshStop();else{DSH.on=true;DSH.ge='';dshAudio();N.start();}draw();}
 function dshStop(){DSH.on=false;N.stop();Object.assign(DSH,{hd:null,fs:null,sl:null,hdAt:null,raw:[],fix:null,pos:null,acc:null,pit:null,mg:null,mac:null,iron:0,ge:'',mock:false});}
 function dshAudio(){if(!DSH.snd)return;try{DSH.ac=DSH.ac||new AudioContext();if(DSH.ac.state==='suspended')DSH.ac.resume();}catch(e){}}
 /* من التطبيق: موقع وأخطاء الموقع */
-function G(la,lo,ac,mock){if(!DSH.on)return;const first=!DSH.pos;dshGps(la,lo,ac);const ch=DSH.ge!=='coarse'&&DSH.ge!==''||DSH.mock!==!!mock;DSH.mock=!!mock;if(DSH.ge!=='coarse')DSH.ge='';if(ch)dshWarn();
+function G(la,lo,ac,mock){if(!DSH.on)return;const first=!DSH.pos,f0=dshFar();dshGps(la,lo,ac);const ch=f0!==dshFar()||DSH.ge!=='coarse'&&DSH.ge!==''||DSH.mock!==!!mock;DSH.mock=!!mock;if(DSH.ge!=='coarse')DSH.ge='';if(ch)dshWarn();
   if(first&&!DSH.man){busy()?dshFill():draw();}else if(DSH.tab==='best')ptList(1);}
 function GE(k){DSH.ge=k;dshWarn();}
 const busy=()=>!$('#modal').hidden||(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName));
@@ -159,7 +160,7 @@ function moreH(){const t=DB.pts.filter(p=>p.k==='t').length,u=upd();return `<div
   ${DEV?`<div class="card"><h2>🛠 المطوّر</h2><button class="btn w" onclick="N.open(API+'/admin')">📊 لوحة الإدارة</button><button class="btn ghost w mt" onclick="DEV='';N.save('dev','');hub(1);draw()">خروج من وضع المطوّر</button></div>`:''}
   <div class="muted" style="text-align:center;font-size:12px;padding:6px" onclick="devTap()">بوصلة الفني ${esc(INFO.ver)}<br>الخرائط © OpenStreetMap • الارتفاعات Terrain Tiles (Mapzen/AWS) • Leaflet</div>`;}
 async function wipeM(){if(!await ask('مسح الخرائط والارتفاعات المحفوظة؟ بترجع تنزل لحالها وقت يكون في نت.','🧹 امسح'))return;N.wipeMaps();DSH.dem={};draw();}
-function guide(){sheet('📖 كيف بستعملها؟','<div style="font-size:14.5px;line-height:1.9"><b>🏠 قبل ما تطلع</b><br>1. ضيف البرج من 🗼 الأبراج، بالخريطة أو بلصق الموقع.<br>2. من ⛰ الطريق اكتب ارتفاع الصحنين، وشوف إذا مكشوف.<br>3. اضغط «⬇️ حضّر الموقع» ليشتغل بلا نت.<br><br><b>🪜 عالسطح</b><br>4. اضغط «▶️ شغّل» واستنى الـ GPS.<br>5. ابعد متر عن الصحن والحديد، و<b>عاير</b> على شي شايفه بعينك. هي أهم خطوة.<br>6. خلّي الموبايل مسطّح ولف لحتى يصير السهم أخضر، واضغط «📌 ثبّت القراءة».<br>7. اضبط الميلان من «📱 الميزان».<br><br><b>📶 الآخر</b><br>8. حرّك الصحن شوي شوي على أقوى إشارة، واكتبها بـ 📒 التركيب لتعرف إذا التوجيه صح.<br><br><span class="muted">البوصلة بتقرّبك، والضبط الأخير دايماً عالإشارة.</span></div>');}
+function guide(){sheet('📖 كيف بستعملها؟','<div style="font-size:14.5px;line-height:1.9"><b>🏠 قبل ما تطلع</b><br>1. ضيف البرج من 🗼 الأبراج، بالخريطة أو بلصق الموقع.<br>2. من ⛰ الطريق اكتب ارتفاع الصحنين، وشوف إذا مكشوف.<br>3. اضغط «⬇️ حضّر الموقع» ليشتغل بلا نت.<br><br><b>🪜 عالسطح</b><br>4. إذا كنت حاطط موقعك من الخريطة، اضغط «📍 ارجع للـ GPS». وبعدها «▶️ شغّل».<br>5. ابعد متر عن الصحن والحديد، و<b>عاير</b> على شي شايفه بعينك. هي أهم خطوة.<br>6. خلّي الموبايل مسطّح ولف لحتى يصير السهم أخضر، واضغط «📌 ثبّت القراءة».<br>7. اضبط الميلان من «📱 الميزان».<br><br><b>📶 الآخر</b><br>8. حرّك الصحن شوي شوي على أقوى إشارة، واكتبها بـ 📒 التركيب لتعرف إذا التوجيه صح.<br><br><span class="muted">البوصلة بتقرّبك، والضبط الأخير دايماً عالإشارة.</span></div>');}
 function showNews(){sheet('✨ ما الجديد',NEWS.map(n=>`<div style="margin-bottom:12px"><b>📌 ${esc(n.v)}</b> <span class="muted" style="font-size:12px">${esc(n.t)}</span>${(n.u.length?n.u:['تحسينات في الأداء والاستقرار']).map(x=>`<div>${esc(x)}</div>`).join('')}${DEV&&n.d.length?`<div class="rec mt"><b>🔧 للمطوّر</b>${n.d.map(x=>`<div style="font-size:13px">• ${esc(x)}</div>`).join('')}</div>`:''}</div>`).join(''));}
 let taps=0,tapT=0;function devTap(){clearTimeout(tapT);tapT=setTimeout(()=>{taps=0;},1500);if(++taps<7||DEV)return;taps=0;sheet('🛠 وضع المطوّر','<input class="ipt" id="dv_k" type="password" placeholder="كلمة سر الإدارة"><button class="btn w mt" onclick="devIn()">دخول</button><div id="dv_e" class="mt" style="color:var(--bad)"></div>');}
 async function devIn(){const e=$('#dv_e'),k=$('#dv_k').value;e.textContent='⏳ …';try{const r=await req('/a/login',{key:k});if(!r.tok)throw r.err||'كلمة السر غلط';DEV=r.tok;N.save('dev',DEV);closeSheet();hub(1);draw();toast('✅ أهلاً مطوّر');}catch(x){e.textContent=typeof x==='string'?x:'ما قدرت أوصل للسيرفر';}}

@@ -57,10 +57,12 @@ with sync_playwright() as p:
     J('run(350,5,1)');w(1500);a=J('DSH.rot.cmp_rose');J('run(12,5,1)');w(1500);ok('عبور الشمال بلا لفة',abs(J('DSH.rot.cmp_rose')-a)<40)
     J('run(100,88,1)');w(2500);ok('وضع الكاميرا',J('DSH.mode')=='cam' and abs(J('DSH.hd')-100-dec)<3,(J('DSH.hd'),J('DSH.pit')));J('run(100,5,1)');w(2500);ok('رجع مسطّح',J('DSH.mode')=='top' and abs(J('DSH.hd')-100-dec)<3)
     J('run(100,5,1,80)');w(500);ok('كشف الحديد','🧲' in T('#cmp_q'),T('#cmp_q'))
+    J("dshCalT()");g.click('#cc_b');w(300);ok('معايرة جنب حديد مرفوضة','حديد' in T('#cc_m'),T('#cc_m'));J('run(100,5,1)');w(1200);ok('انتظار بعد الحديد','⏳' in T('#cmp_q'),T('#cmp_q'));J('DSH.ironAt=0;DSH.force=0')
+    J('DSH.man=[35.40,40.15];dshMoved();G(35.33,40.15,6,false)');J(f"run({(J('dshT().br')-dec)%360},5,1)");w(2500);ok('موقع خريطة قديم ما بيعطي ✅','صحّح' in T('#cmp_big') and 'بعيد' in T('#cmp_warn'),T('#cmp_big'));g.click('text=📍 استعمل الـ GPS');w(300);ok('رجع للـ GPS',J('DSH.man')is None and T('#cmp_warn')=='')
     # معايرة: حساس منحرف +9
     bn=J("dshTargets(1).find(x=>x.n==='شمالي').br");J(f'run({(bn-dec+9)%360},8,3)');w(2500);g.click('text=🗼 على برج شايفه');J("$('#cc_s').value=DSH.cl.findIndex(x=>x.n==='شمالي')");g.click('#cc_b');w(5200);ok('معايرة',abs(J('DSH.cal.o')+9)<1,J('DSH.cal.o'))
     J(f'run({(tb-dec+9)%360},8,3)');w(3000);ok('موجّه بعد المعايرة','✅' in T('#cmp_big'),J('DSH.hd'));g.click('#cmp_lk');w(6000);ok('تثبيت القراءة','✅' in T('#cmp_lkr'),T('#cmp_lkr'));ok('ميلان','الصحن' in T('#cmp_tl'),T('#cmp_tl'));g.screenshot(path=O+'/1.png',full_page=True)
-    g.click('#cmp_lvb');J('run(90,92,.2)');w(2000);ok('ميزان',abs(J('DSH.pit')-2)<.4,T('#lv_n'))
+    J('run(90,5,1,60)');w(600);ok('المعايرة بتوقف إذا تغيّر المجال',not J('dshCalOk()'));J('DSH.ironAt=0');g.click('#cmp_lvb');J('run(90,92,.2)');w(2000);ok('ميزان',abs(J('DSH.pit')-2)<.4,T('#lv_n'))
     J('run(90,5,1)');J("dshCalM()");w(400)
     if not REAL:J("MC.cc_mm({latlng:{lat:35.35,lng:40.15}})")
     else:g.click('#cc_mm',position={'x':180,'y':40});w(300)

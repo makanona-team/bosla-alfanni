@@ -122,6 +122,20 @@ public class MainActivity extends Activity implements Compass.Out {
         });
         setContentView(web);
         web.loadUrl(BASE);
+        web.postDelayed(this::stuck, 25000);
+    }
+
+    /** إذا الواجهة ما اشتغلت (WebView قديم كتير) نعطي حل بدل شاشة فاضية. */
+    private void stuck() {
+        if (ready || isFinishing() || isDestroyed()) return;
+        android.content.pm.PackageInfo p = WebView.getCurrentWebViewPackage();
+        String id = p == null ? "com.google.android.webview" : p.packageName;
+        new android.app.AlertDialog.Builder(this).setTitle("التطبيق ما فتح؟")
+                .setMessage("غالباً «Android System WebView» بموبايلك قديم. حدّثه من المتجر وارجع افتح التطبيق.")
+                .setPositiveButton("حدّثه", (d, w) -> {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + id))); }
+                    catch (ActivityNotFoundException e) { browse("https://play.google.com/store/apps/details?id=" + id); }
+                }).setNegativeButton("استنى", (d, w) -> { if (web != null) web.postDelayed(this::stuck, 25000); }).show();
     }
 
     // ===== ملفات الواجهة والبلاطات =====
