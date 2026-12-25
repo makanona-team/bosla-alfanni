@@ -66,6 +66,7 @@ public class MainActivity extends Activity implements Compass.Out {
     private byte[] saveData;
     private volatile String mapUrl = OSM, satUrl = IMG;
     private volatile boolean updating;
+    private final Speech speech = new Speech();
 
     @Override
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -74,6 +75,7 @@ public class MainActivity extends Activity implements Compass.Out {
         compass = new Compass(this, this);
         mapUrl = getSharedPreferences("n", 0).getString("map", OSM);
         satUrl = getSharedPreferences("n", 0).getString("sat", IMG);
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         build();
         intent(getIntent());
         ex.execute(() -> Files.trim(new File(getCacheDir(), "map"), 80L << 20));
@@ -285,9 +287,9 @@ public class MainActivity extends Activity implements Compass.Out {
         js("if(window.onShow)onShow()");
     }
 
-    @Override protected void onPause() { resumed = false; compass.stop(); web.onPause(); super.onPause(); }
+    @Override protected void onPause() { resumed = false; speech.stop(); compass.stop(); web.onPause(); super.onPause(); }
 
-    @Override protected void onDestroy() { compass.stop(); ex.shutdown(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { compass.stop(); speech.close(); ex.shutdown(); web.destroy(); super.onDestroy(); }
 
     @Override
     @SuppressWarnings("deprecation")
@@ -370,6 +372,7 @@ public class MainActivity extends Activity implements Compass.Out {
             runOnUiThread(() -> {
                 try {
                     if ("gps".equals(w)) startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+                    else if ("tts".equals(w)) startActivity(new Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));
                     else if ("install".equals(w)) startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
                     else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
                 } catch (ActivityNotFoundException e) { cb("toast", "افتح الإعدادات من الموبايل"); }
@@ -442,6 +445,24 @@ public class MainActivity extends Activity implements Compass.Out {
         public void copy(String t) {
             runOnUiThread(() -> ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("bosla", t)));
         }
+
+        @JavascriptInterface
+        public String voice(boolean start) { if (start) runOnUiThread(() -> speech.init(MainActivity.this)); return speech.state(); }
+
+        @JavascriptInterface
+        public void say(String s) { if (s != null && s.length() < 200) speech.say(s); }
+
+        /** إشارة الصحن من شبكته المحلية. الجواب: twSigIn(خطأ, json) */
+        @JavascriptInterface
+        public void sig(String ip, String user, String pw) {
+            ex.execute(() -> {
+                try { cb("twSigIn", "", Airos.signal(getApplicationContext(), ip, user, pw).toString()); }
+                catch (Throwable e) { String m = e.getMessage(); cb("twSigIn", m == null || !m.matches(".*[\\u0600-\\u06FF].*") ? "ما قدرت أقرا الإشارة" : m, ""); }
+            });
+        }
+
+        @JavascriptInterface
+        public void sigForget() { Airos.forget(); }
 
         @JavascriptInterface
         public void open(String u) { runOnUiThread(() -> browse(u)); }

@@ -6,7 +6,7 @@ import HOME from './home.html';
 
 const enc = new TextEncoder();
 const SAT = 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=';
-const FEAT = ['sun', 'map', 'best', 'path', 'sig', 'imp', 'beep', 'sat', 'poi'];
+const FEAT = ['sun', 'map', 'best', 'path', 'sig', 'imp', 'beep', 'sat', 'poi', 'tw'];
 const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type,x-tok', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...H, 'content-type': 'application/json; charset=utf-8' } });
 const page = h => new Response(h, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'" } });

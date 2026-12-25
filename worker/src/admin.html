@@ -13,7 +13,7 @@ function login(){$('#v').innerHTML='<h1>🛠 إدارة بوصلة الفني</h
 async function go(){try{const j=await rq('login',{key:$('#p').value});if(!j.tok)return toast(j.err||'غلط');K=j.tok;try{localStorage.setItem('bk',K);}catch(x){}load();}catch(x){toast('ما قدرت أوصل للسيرفر');}}
 async function act(p,b,ok){try{const j=await rq(p,b);if(j.err)return toast('❌ '+j.err);toast(ok||'✅ تم');await load();}catch(x){if(x)toast('ما قدرت أوصل للسيرفر');}}
 const dt=t=>new Date(t).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-const FN={sun:'معايرة الشمس',map:'الخريطة',best:'أحسن برج',path:'الطريق والعوائق',sig:'الإشارة المتوقعة',imp:'الاستيراد',beep:'الصوت',sat:'القمر الصناعي',poi:'أسماء المعالم'};
+const FN={sun:'معايرة الشمس',map:'الخريطة',best:'أحسن برج',path:'الطريق والعوائق',sig:'الإشارة المتوقعة',imp:'الاستيراد',beep:'الصوت',sat:'القمر الصناعي',poi:'أسماء المعالم',tw:'وضع البرج'};
 const hb=(t,L,f)=>{const m=Math.max(1,...L.map(x=>x.n));return `<div class="c"><h2>${t}</h2>${L.map(x=>`<div class="h"><span>${e(f?f(x.k):x.k)}</span><i style="width:${x.n/m*100}%"></i><b>${x.n}</b></div>`).join('')||'<div class="m">لسا ما في بيانات</div>'}</div>`;};
 const av=s=>({26:'8.0',27:'8.1',28:'9',29:'10',30:'11',31:'12',32:'12L',33:'13',34:'14',35:'15',36:'16',37:'17'})[s]||('SDK '+s);
 async function load(){try{D=await rq('state');}catch(x){if(x)toast('ما قدرت أوصل للسيرفر');return;}const s=D.st,m=Math.max(1,...D.days.map(x=>x.act)),nw=D.builds[0];

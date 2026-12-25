@@ -21,7 +21,7 @@ function dshAimH(){return `<div class="card"><div id="cmp_q" style="text-align:c
     <div id="cmp_on" style="text-align:center;font-size:13px"></div><div id="cmp_md" class="muted" style="text-align:center;font-size:12px;min-height:1.6em"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
       ${[['az','زاوية البرج'],['dm','المسافة للبرج'],['hd','اتجاه الموبايل الآن'],['ac','دقة موقعك']].map(([k,l])=>`<div class="kpi" style="padding:9px;margin-bottom:0;height:68px;overflow:hidden"><div class="l nw">${l}</div><div class="v nw tn" id="cmp_${k}" style="font-size:18px">—</div></div>`).join('')}</div>
-    ${off('map')?'':`<button class="btn" style="width:100%;margin-top:10px" onclick="mpMatch()">🗺 طابق الخريطة (الأضمن جنب الصحن)</button>`}<button class="btn ghost" id="cmp_rn" style="width:100%;margin-top:8px" onclick="dshRenew()" hidden>🔄 أنا بعيد عن الحديد، جدّد الاتجاه</button>
+    ${off('map')?'':`<button class="btn" style="width:100%;margin-top:10px" onclick="mpMatch()">🗺 طابق الخريطة (الأضمن جنب الصحن)</button>`}${off('tw')?'':`<button class="btn" style="width:100%;margin-top:8px" onclick="twOpen()">🎧 وضع البرج (بالصوت، وبيشتغل بالليل)</button>`}<button class="btn ghost" id="cmp_rn" style="width:100%;margin-top:8px" onclick="dshRenew()" hidden>🔄 أنا بعيد عن الحديد، جدّد الاتجاه</button>
     <button class="btn ghost" style="width:100%;margin-top:8px" onclick="dshLock()" id="cmp_lk">📌 ثبّت القراءة (متوسط 5 ثواني)</button><div id="cmp_lkr"></div></div>
   ${PR.adv?`<div class="card"><h2>🎯 المعايرة <span class="m">أهم خطوة للدقة</span></h2><div id="cmp_cal"></div></div>`:''}
   <div class="card"><h2>📐 ميلان الصحن</h2><div id="cmp_tl"></div>
@@ -92,7 +92,7 @@ function dshDraw(){const rose=$('#cmp_rose'),arr=$('#cmp_arr');if(!rose)return;c
   const c=ok?'var(--ok)':near?'var(--warn)':'var(--turk)';$('#cmp_al').style.stroke=c;$('#cmp_ah').style.fill=c;
   dshSet('cmp_big',far?'⚠️ صحّح موقعك أول':ok?(cal?'✅ موجّه على البرج':'✅ قريب من البرج'):df>0?`↻ لف يمين ${Math.round(ad)}°`:`↺ لف يسار ${Math.round(ad)}°`);
   const big=$('#cmp_big');if(big)big.style.color=ok?'var(--ok)':'';
-  if(DSH.snd&&DSH.ac&&!off('beep')){const now=Date.now(),gap=ok?140:near?120+ad*30:ad<60?500+ad*15:0;if(gap&&now-DSH.beepAt>gap){DSH.beepAt=now;dshBeep(ok?1320:near?990:660,ok?110:70);}}}
+  if(DSH.snd&&DSH.ac&&!TW&&!off('beep')){const now=Date.now(),gap=ok?140:near?120+ad*30:ad<60?500+ad*15:0;if(gap&&now-DSH.beepAt>gap){DSH.beepAt=now;dshBeep(ok?1320:near?990:660,ok?110:70);}}}
 /* ---------- ⛰ التضاريس ---------- */
 const DZ=12,DKR=4/3*6371000;
 async function dshElev(la,lo){const n=256*2**DZ,X=(lo+180)/360*n-.5,s=Math.sin(la*D2R),Y=(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n-.5,x0=Math.floor(X),y0=Math.floor(Y),fx=X-x0,fy=Y-y0;
@@ -181,6 +181,7 @@ function gyTx(){const a=gyAge(),t=a<90?a+' ث':Math.round(a/60)+' د';
   return a>2?`🔒 حديد قريب، ماسك الاتجاه بحساس الدوران (${t})`:'🟢 الشمال مزبوط تلقائي';}
 /* من التطبيق: متجه رأس الموبايل (t) ومتجه ضهره (b) = شرق، شمال مغناطيسي، أعلى */
 function dshPose(tz,bz,now){const cl=x=>Math.max(-1,Math.min(1,x)),p=Math.asin(cl(bz))*R2D,dt=Math.min(.5,(now-(DSH.pitAt||now))/1000);DSH.pit=DSH.pit==null?p:DSH.pit+(p-DSH.pit)*(1-Math.exp(-dt/(Math.abs(p-DSH.pit)>5?.12:.5)));DSH.pitAt=now;
+  if(DSH.fcam){if(DSH.mode!=='cam'){DSH.mode='cam';DSH.fs=DSH.sl=null;DSH.raw=[];}return;}   // وضع البرج: ضهر الموبايل دايماً، كيف ما كان مربوط
   const el=Math.asin(cl(tz))*R2D,flip=bz>0;if(DSH.mode==='top'?(el>58||flip):(el<46&&!flip)){DSH.mode=DSH.mode==='top'?'cam':'top';DSH.fs=DSH.sl=null;DSH.raw=[];}}
 /* موبايل بلا حساس دوران: البوصلة العادية */
 function S(tx,ty,tz,bx,by,bz,ac,mg){const now=Date.now();DSH.mac=ac;DSH.mg=mg;if(dshIron())DSH.ironAt=now;dshPose(tz,bz,now);
