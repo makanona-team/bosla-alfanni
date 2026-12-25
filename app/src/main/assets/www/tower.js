@@ -16,7 +16,8 @@ function twSay(t,b,ev){const n=Date.now(),same=t===TW.said;if(n-TW.at<(same?ev||
 function twDraw(){let B=$('#tw');if(!TW){if(B)B.remove();return;}if(!B){B=document.createElement('div');B.id='tw';document.body.appendChild(B);}
   if(TW.step==='go'){B.className='go';B.innerHTML=`<div class="twl" id="tw_s"></div><div id="tw_a"></div><div id="tw_b"></div><div class="twl" id="tw_c"></div><div id="tw_g"></div><button id="tw_x">⏹ اضغط مطوّل للإيقاف</button><div class="twl" style="opacity:.6">🔒 اللمس مقفول، فيك تربط الموبايل على ضهر الصحن</div>`;
     const x=$('#tw_x');let h=0;x.onpointerdown=()=>{x.classList.add('dn');h=setTimeout(twStop,1200);};x.onpointerup=x.onpointerleave=x.onpointercancel=()=>{x.classList.remove('dn');clearTimeout(h);};return;}
-  const p=twP(),T=dshT(),O=dshTargets().filter(t=>t.dm!=null).sort((a,b)=>a.dm-b.dm),v=twVoice();B.className='';
+  const p=twP(),I=$('#tw_ip');if(I){p.ip=arD(I.value).trim();p.user=$('#tw_u').value.trim();TW.pw=$('#tw_p').value;}
+  const T=dshT(),O=dshTargets().filter(t=>t.dm!=null).sort((a,b)=>a.dm-b.dm),v=twVoice();B.className='';
   B.innerHTML=`<div class="twc"><h2 style="margin:0 0 4px">🎧 وضع البرج</h2><div class="muted">على ${esc(T.n)}${T.dm!=null?' • '+dshKm(T.dm):''}. الموبايل بينربط على <b>ضهر الصحن</b> والشاشة لعندك، وإنت بتسمع بس.</div>
     <div class="rec bad mt">⚠️ اربط الموبايل بخيط أمان قبل ما تطلع.</div>
     <div class="card mt"><h2>1. من وين ناخد الاتجاه؟</h2><div id="tw_q" style="font-weight:700"></div>
@@ -31,6 +32,8 @@ function twDraw(){let B=$('#tw');if(!TW){if(B)B.remove();return;}if(!B){B=docume
       <button class="btn ghost w mt" onclick="twSigTry()">📶 جرّب القراءة</button><div id="tw_i" class="mt">${twSigTx()}</div></div>
     <button class="btn ghost w" onclick="twClose()">✕ سكّر</button></div>`;}
 function twSigTx(){return TW.err?`<span style="color:var(--bad)">❌ ${esc(TW.err)}</span>`:TW.sigOn?(TW.sig?`✅ الإشارة <b dir="ltr">${TW.sig} dBm</b>${TW.host?' • '+esc(TW.host):''}`:TW.got?'✅ وصلت للصحن، بس لسا ما علّق الربط':'⏳ عم أوصل…'):'';}
+/* رجع من شاشة تنزيل الصوت: جرّب الصوت الجديد فوراً */
+function twShow(){if(TW&&twVoice()!=='ar'){try{N.voice(true);}catch(e){}TW.vs='wait';}}
 function twClose(){TW=null;DSH.fcam=false;N.sigForget();twDraw();draw();}
 function twTest(){twAc();if(twTalk())N.say('يمين عشرين. تمام.');if(twTone()){twBeep('R');setTimeout(()=>twBeep('L'),700);setTimeout(()=>twBeep('U'),1500);setTimeout(()=>twBeep('D'),2200);setTimeout(()=>twBeep('OK'),2900);}}
 
@@ -59,7 +62,7 @@ function twTick(){if(!TW)return;const n=Date.now();if(TW.ref)twRefTick();if(!TW)
   if(n<(TW.hold||0))return;
   const d=n180(T.br-DSH.hd),A=Math.abs(d),p=DSH.path&&DSH.pk===dshKey(T)?DSH.path:null,t=p?p.tilt-(DSH.pit-(DSH.zero||0)):null,B=t==null?0:Math.abs(t);
   // دخول وخروج بهامش، حتى ما يضل يغيّر رأيه
-  if(A<=2.5){TW.az=true;TW.ao=0;}else if(A>4&&TW.az){TW.ao=TW.ao||n;if(n-TW.ao>800)TW.az=false;}else TW.ao=0;
+  if(A<=2.5){if(!TW.az&&/^(يمين|يسار)/.test(TW.said)&&!(TW.sigOn&&TW.sig&&TW.st)){TW.st=1;TW.at=0;TW.hold=n+1100;twSet('✋','وقّف','وصلت للاتجاه','ok');twSay('وقّف','OK');}TW.az=true;TW.ao=0;if(n<(TW.hold||0))return;}else if(A>4&&TW.az){TW.ao=TW.ao||n;if(n-TW.ao>800)TW.az=false;}else TW.ao=0;
   if(B<=1)TW.tl=true;else if(B>2)TW.tl=false;
   const info=`الاتجاه ${A<1?'مزبوط':(d>0?'يمين ':'يسار ')+A.toFixed(0)+'°'}${t==null?'':` • الميلان ${B<.6?'مزبوط':(t>0?'ارفع ':'نزّل ')+B.toFixed(0)+'°'}`}`;
   if(TW.sigOn&&TW.sig&&A<12){twSigSay(info);return;}

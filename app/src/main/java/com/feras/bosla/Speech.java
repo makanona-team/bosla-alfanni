@@ -14,7 +14,7 @@ final class Speech {
     private volatile String state = "no";
 
     void init(Context c) {
-        if (t != null && !"no".equals(state)) return;
+        if (t != null && ("ar".equals(state) || "wait".equals(state))) return;
         if (t != null) t.shutdown();
         state = "wait";
         t = new TextToSpeech(c.getApplicationContext(), ok -> {

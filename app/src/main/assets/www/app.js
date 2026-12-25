@@ -92,7 +92,7 @@ function G(la,lo,ac,mock){if(!DSH.on)return;const first=!DSH.pos,f0=dshFar();dsh
   if(first&&!DSH.man){busy()?dshFill():draw();}else if(DSH.tab==='best')ptList(1);if(DSH.tab==='map')mpLive();}
 function GE(k){DSH.ge=k;dshWarn();}
 const busy=()=>!!TW||!$('#modal').hidden||(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName));
-function onShow(){hub();theme();}
+function onShow(){hub();theme();twShow();}
 
 /* ---------- 🗼 قائمة الأبراج ---------- */
 let plH='';
