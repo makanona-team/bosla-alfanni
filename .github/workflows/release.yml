@@ -33,6 +33,7 @@ jobs:
           fi
           [ "${#SP}" -ge 16 ] || { echo "::error::SIGN_PASS قصيرة: لازم 16 حرف أو أكتر"; exit 1; }
           [ "${#AP}" -ge 10 ] || { echo "::error::ADMIN_PASS قصيرة: لازم 10 أحرف أو أكتر"; exit 1; }
+          printf '%s' "$SP$AP" | LC_ALL=C grep -q '[^!-~]' && { echo "::error::كلمات السر لازم تكون أحرف إنكليزية وأرقام بس، بلا فراغات وبلا سطر جديد"; exit 1; }
           [ "$SP" != "$AP" ] || { echo "::error::SIGN_PASS و ADMIN_PASS لازم يكونوا مختلفين"; exit 1; }
           echo "go=yes" >> "$GITHUB_OUTPUT"
           VN=$(grep -oP "versionName '\K[^']+" app/build.gradle); VC=$(grep -oP "versionCode \K\d+" app/build.gradle); echo "VN=$VN" >> "$GITHUB_ENV"; echo "VC=$VC" >> "$GITHUB_ENV"
