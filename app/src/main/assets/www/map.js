@@ -58,6 +58,6 @@ function mpPanel(){const B=$('#mp_b');if(!B||!MP)return;const X='<button class="
   B.innerHTML=h;B.hidden=!h;$('#mp').style.setProperty('--pb',h?B.offsetHeight+'px':'0px');}
 function mpAdd(k){ptEdit(null,{la:MP.tap[0],lo:MP.tap[1],k});}
 function mpDish(){DSH.man=[+MP.tap[0].toFixed(6),+MP.tap[1].toFixed(6)];MP.tap=null;MP.follow=false;MP.sel=DSH.sel;dshMoved();toast('📌 صار الحساب من هالمكان');}
-function mpLink(id){dshPick(id);MP.sel=id;mpMk();mpPanel();const me=dshMe(),p=dshH(id);MP.follow=false;mpBtn();if(me)MP.m.fitBounds(L.latLngBounds([me,[p.la,p.lo]]).pad(.25),{maxZoom:17,paddingBottomRight:[0,$('#mp_b').offsetHeight]});}
+function mpLink(id){MP.tap=MP.mv=null;dshPick(id);MP.sel=id;mpMk();mpPanel();const me=dshMe(),p=dshH(id);MP.follow=false;mpBtn();if(me)MP.m.fitBounds(L.latLngBounds([me,[p.la,p.lo]]).pad(.25),{maxZoom:17,paddingBottomRight:[0,$('#mp_b').offsetHeight]});}
 async function mpMoveTo(p){const id=MP.mv,o=dshH(id),d=dshDist([o.la,o.lo],p);if(!await ask(`نقل «${o.n}» مسافة ${dshKm(d)} لهون؟`,'↔️ انقله'))return;o.la=+p[0].toFixed(7);o.lo=+p[1].toFixed(7);save();DSH.path=null;DSH.pk='';if(MP){MP.mv=null;MP.sel=id;}draw();toast('✅ انتقل');}
 function mpGo(id){const p=dshH(id);PR.mv=[p.la,p.lo,16];dshTab('map');mpSel(id);if(MP)MP.m.setView([p.la,p.lo],Math.max(16,MP.m.getZoom()));}
