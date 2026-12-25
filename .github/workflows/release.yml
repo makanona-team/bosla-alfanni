@@ -113,7 +113,7 @@ jobs:
             ./gradlew --no-daemon assembleRelease 2>&1 | tee -a build.log
             cp app/build/outputs/apk/release/*.apk "$A"
             BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); "$BT/apksigner" verify --min-sdk-version 26 "$A"
-            unzip -p "$A" 'classes*.dex' | grep -aq "$BOSLA_API" || { echo "::error::عنوان السيرفر مو جوّا التطبيق"; exit 1; }
+            unzip -p "$A" 'classes*.dex' | grep -a "$BOSLA_API" > /dev/null || { echo "::error::عنوان السيرفر مو جوّا التطبيق"; exit 1; }
             node ci/notes.mjs users > notes.md
             gh release create "v$VN" "$A" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "بوصلة الفني $VN" --notes-file notes.md
           fi

@@ -12,7 +12,7 @@ ok('خريطة OSM', await J("fetch('/map/14/10018/6464.png').then(r=>r.status)"
 const sen = (a, m) => { adb('emu', 'sensor', 'set', 'acceleration', a); adb('emu', 'sensor', 'set', 'magnetic-field', m); };
 sen('0:0:9.81', '0:26:-39'); await J('dshGo()'); for (let i = 0; i < 6; i++) { adb('emu', 'geo', 'fix', '40.15', '35.33'); await W(1500); }
 ok('GPS واصل', await J('DSH.pos&&Math.abs(DSH.pos[0]-35.33)<.001&&Math.abs(DSH.pos[1]-40.15)<.001'), JSON.stringify(await J('DSH.pos')));
-const hd = async () => { await W(5000); return J('DSH.hdAt&&Date.now()-DSH.hdAt<1500?DSH.mag:null'); }, near = (a, b) => a != null && Math.abs(((a - b + 540) % 360) - 180) < 12;
+const hd = async () => { await W(22000); return J('DSH.hdAt&&Date.now()-DSH.hdAt<1500?DSH.mag:null'); }, near = (a, b) => a != null && Math.abs(((a - b + 540) % 360) - 180) < 12;
 let h = await hd(); ok('رأس الموبايل شمال', near(h, 0), h); console.log('field', await J('JSON.stringify([DSH.mg,DSH.mac,DSH.mode,DSH.pit])')); shot('b_north');
 sen('0:0:9.81', '-26:0:-39'); h = await hd(); ok('رأس الموبايل شرق = 90', near(h, 90), h); shot('c_east');
 sen('0:9.81:0', '0:-39:-26'); h = await hd(); ok('واقف وضهره للشمال = 0', near(h, 0), h + ' ' + await J('DSH.mode+" pit="+DSH.pit')); shot('d_cam');

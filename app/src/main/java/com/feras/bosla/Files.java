@@ -33,7 +33,7 @@ final class Files {
     static void write(File f, byte[] d) throws IOException {
         File dir = f.getParentFile();
         if (dir != null) dir.mkdirs();
-        File t = File.createTempFile("w", ".tmp", dir);
+        File t = File.createTempFile("bosla", ".tmp", dir);
         try {
             try (FileOutputStream o = new FileOutputStream(t)) { o.write(d); o.getFD().sync(); }
             if (!t.renameTo(f)) throw new IOException("تعذّر الحفظ");
