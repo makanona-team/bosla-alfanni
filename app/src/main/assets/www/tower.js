@@ -18,11 +18,11 @@ function twDraw(){let B=$('#tw');if(!TW){if(B)B.remove();return;}if(!B){B=docume
     const x=$('#tw_x');let h=0;x.onpointerdown=()=>{x.classList.add('dn');h=setTimeout(twStop,1200);};x.onpointerup=x.onpointerleave=x.onpointercancel=()=>{x.classList.remove('dn');clearTimeout(h);};return;}
   const p=twP(),I=$('#tw_ip');if(I){p.ip=arD(I.value).trim();p.user=$('#tw_u').value.trim();TW.pw=$('#tw_p').value;}
   const T=dshT(),O=dshTargets().filter(t=>t.dm!=null).sort((a,b)=>a.dm-b.dm),v=twVoice();B.className='';
-  B.innerHTML=`<div class="twc"><h2 style="margin:0 0 4px">🎧 وضع البرج</h2><div class="muted">على ${esc(T.n)}${T.dm!=null?' • '+dshKm(T.dm):''}. الموبايل بينربط على <b>ضهر الصحن</b> والشاشة لعندك، وإنت بتسمع بس.</div>
+  B.innerHTML=`<div class="twc"><h2 style="margin:0 0 4px">🎧 وضع البرج</h2><div class="muted">🎯 الهدف: <b>${esc(T.n)}</b>${T.dm!=null?' • '+dshKm(T.dm):''}. الموبايل بينربط على <b>ضهر الصحن</b> والشاشة لعندك، وإنت بتسمع بس.</div>
     <div class="rec bad mt">⚠️ اربط الموبايل بخيط أمان قبل ما تطلع.</div>
     <div class="card mt"><h2>1. من وين ناخد الاتجاه؟</h2><div id="tw_q" style="font-weight:700"></div>
-      <button class="btn w mt" id="tw_go" onclick="twStart()">✅ الاتجاه جاهز، ابدأ</button><div class="muted" style="font-size:12.5px;margin-top:4px">شغّله وإنت بعيد 3 أمتار عن الحديد. بعد ما تضغط معك 10 ثواني لتحطه على ضهر الصحن.</div>
-      <div style="border-top:1px solid var(--line);margin:12px 0 8px"></div><b>📡 أو من صحن شغّال على نفس البرج</b><div class="muted" style="font-size:12.5px">الأضمن إذا طلعت عالبرج، وبيشتغل بالليل. حط ضهر الموبايل على ضهر الصحن الشغّال، واختار على مين موجّه.</div>
+      <button class="btn w mt" id="tw_go" onclick="twGo()"></button><div id="tw_nm" style="font-size:13px;margin-top:4px;font-weight:600"></div><div class="muted" style="font-size:12.5px;margin-top:4px">من الأرض أو السطح، بعيد 3 أمتار عن الحديد. بعدها معك 10 دقايق لتوجّه، وخد راحتك بالتركيب: الصوت بيبلّش لحاله لما يثبت الموبايل على ضهر الصحن.</div>
+      <div style="border-top:1px solid var(--line);margin:12px 0 8px"></div><b>📡 أو من صحن شغّال جنبك</b><div class="muted" style="font-size:12.5px">هي الطريقة إذا إنت معلّق فوق، وبيشتغل بالليل. حط ضهر الموبايل على ضهر الصحن الشغّال، واختار على مين موجّه.</div>
       <select class="ipt mt" id="tw_r"><option value="">موجّه على…</option>${O.map(o=>`<option value="${o.id}">${esc(o.n)} (${dshKm(o.dm)})</option>`).join('')}</select><button class="btn ghost w mt" onclick="twRef()">📡 الموبايل على ضهره، خد الاتجاه منه</button><div id="tw_rm" class="mt"></div></div>
     <div class="card"><h2>2. الصوت</h2><div class="seg">${[['both','كلام وصفير'],['say','كلام'],['beep','صفير']].map(([k,l])=>`<button class="${p.v===k?'on':''}" onclick="twP().v='${k}';savePr();twDraw()">${l}</button>`).join('')}</div>
       ${v==='no'&&p.v!=='beep'?`<div class="rec mt" style="border-color:var(--warn)">الموبايل ما فيه صوت عربي، فرح يشتغل الصفير.<button class="btn sm w mt" onclick="N.settings('tts')">⬇️ نزّل الصوت العربي</button></div>`:v==='net'?'<div class="rec mt" style="border-color:var(--warn)">الصوت العربي بموبايلك بدو نت. بلا نت بيضل الصفير شغّال.<button class="btn sm w mt" onclick="N.settings(\'tts\')">⬇️ نزّله ليشتغل بلا نت</button></div>':''}
@@ -38,37 +38,42 @@ function twClose(){TW=null;DSH.fcam=false;N.sigForget();twDraw();draw();}
 function twTest(){twAc();if(twTalk())N.say('يمين عشرين. تمام.');if(twTone()){twBeep('R');setTimeout(()=>twBeep('L'),700);setTimeout(()=>twBeep('U'),1500);setTimeout(()=>twBeep('D'),2200);setTimeout(()=>twBeep('OK'),2900);}}
 
 /* الاتجاه جاهز؟ منثبّته هلق، حتى ما يخربه الحديد بعدين */
-const twReady=()=>GY.on&&gyOk()&&!!dshMe()&&!dshFar();
-function twStart(){if(!twReady()){toast(!dshMe()?'استنى الـ GPS':dshFar()?'صحّح موقعك أول':!GY.on?'موبايلك بلا حساس دوران، فالاتجاه ما بيزبط جنب الحديد':'استنى ليلقط الشمال وإنت بعيد عن الحديد');return;}if(!GY.lock){GY.lock=Date.now();GY.src='الشمال التلقائي';}twArm();}
-function twArm(){twAc();DSH.fcam=true;TW.step='go';TW.from=Date.now()+10000;TW.said='';TW.at=0;TW.az=TW.tl=false;buzz(120);twDraw();twSay('حط الموبايل على ضهر الصحن','OK');}
+const twReady=()=>GY.on&&!!GY.lock&&gyOk()&&!!dshMe()&&!dshFar();
+function twGo(){if(twReady())twStart();else nvGo();}
+function twStart(){if(!twReady()){toast(!dshMe()?'استنى الـ GPS':dshFar()?'صحّح موقعك أول':!GY.on?'موبايلك بلا حساس دوران، فالاتجاه ما بيزبط جنب الحديد':'تأكد من الشمال أول');return;}twArm();}
+function twArm(){twAc();DSH.fcam=true;TW.step='go';TW.from=1e15;TW.p0=null;TW.said='';TW.at=0;TW.az=TW.tl=false;buzz(120);twDraw();twSay('حط الموبايل على ضهر الصحن','OK');}
 /* مرجع من صحن موجّه: زاويته معروفة من الإحداثيات */
 function twRef(){const M=$('#tw_rm'),t=dshTargets().find(x=>x.id===$('#tw_r').value),bad=x=>{M.innerHTML=`<div class="rec bad">${x}</div>`;};if(!t)return bad('اختار الصحن الشغّال موجّه على مين');if(!dshMe())return bad('لازم موقعك أول');if(dshFar())return bad('موقعك المحطوط من الخريطة مو مكانك');if(!GY.on)return bad('موبايلك بلا حساس دوران، فهالطريقة ما بتزبط عليه');
   DSH.fcam=true;TW.ref={id:t.id,br:t.br,n:t.n,t:Date.now()+3000};TW.smp=[];M.innerHTML='<div class="rec">⏳ خلّي الموبايل ثابت على ضهر الصحن…</div>';twSay('خليه ثابت');}
 function twRefTick(){const r=TW.ref,n=Date.now();if(n<r.t)return;if(DSH.hdAt&&n-DSH.hdAt<500&&GY.az!=null)TW.smp.push([GY.az,DSH.pit]);if(n<r.t+2000)return;const S=TW.smp;TW.ref=null;const M=$('#tw_rm'),bad=x=>{DSH.fcam=false;if(M)M.innerHTML=`<div class="rec bad">${x}</div>`;twSay('ما زبطت، عيدها','W');};
   if(S.length<5)return bad('الحساس ما عم يعطي قراءة. خلّي الموبايل واقف وضهره على ضهر الصحن');let c=0,s=0;S.forEach(([a])=>{c+=Math.cos(a*D2R);s+=Math.sin(a*D2R);});const m=n360(Math.atan2(s,c)*R2D),sp=Math.max(...S.map(([a])=>Math.abs(n180(a-m))));if(sp>2)return bad('الموبايل تحرّك، ثبّته وأعدها');if(Math.abs(S[S.length-1][1])>35)return bad('ضهر الموبايل لازم يكون على ضهر الصحن (واقف مو مسطّح)');
-  GY.az=m;gyRef(r.br,'صحن '+r.n);TW.az=TW.tl=false;twArm();TW.at=0;twSay('انحفظ الاتجاه. انقل الموبايل للصحن الجديد','OK');TW.from=Date.now()+15000;}
+  GY.az=m;gyRef(r.br,'صحن '+r.n);TW.az=TW.tl=false;twArm();TW.at=0;twSay('انحفظ الاتجاه. انقل الموبايل للصحن الجديد','OK');}
 
 /* ---------- التوجيه بالصوت ---------- */
 const twRd=a=>a>30?Math.round(a/10)*10:a>10?Math.round(a/5)*5:Math.max(1,Math.round(a));
 function twSet(a,b,c,k){dshSet('tw_a',a);dshSet('tw_b',b);dshSet('tw_c',c);const B=$('#tw');if(B)B.dataset.k=k||'';}
 function twTick(){if(!TW)return;const n=Date.now();if(TW.ref)twRefTick();if(!TW)return;
-  if(TW.step!=='go'){const q=$('#tw_q'),g=$('#tw_go');if(q){const t=!dshMe()?'⏳ عم يلقط الـ GPS…':dshFar()?'🔴 موقعك المحطوط من الخريطة مو مكانك':!GY.on?(DSH.hdAt?'⚠️ موبايلك بلا حساس دوران، فما بيزبط جنب الحديد':'⏳ …'):gyTx();if(q.textContent!==t)q.textContent=t;g.disabled=!twReady();}const v=twVoice();if(v!==TW.vs){const f=TW.vs==='wait';TW.vs=v;if(f&&!busyIn())twDraw();}return;}
+  if(TW.step!=='go'){const q=$('#tw_q'),g=$('#tw_go');if(q){const t=!dshMe()?'⏳ عم يلقط الـ GPS…':dshFar()?'🔴 موقعك المحطوط من الخريطة مو مكانك':!GY.on?(DSH.hdAt?'⚠️ موبايلك بلا حساس دوران، فما بيزبط جنب الحديد':'⏳ …'):gyTx().replace(' تحت','');dshSet('tw_q',t);dshSet('tw_go',twReady()?'✅ الاتجاه جاهز، ابدأ':nvTx());dshSet('tw_nm',NV.m);g.disabled=!dshMe()||dshFar()||!GY.on||NV.on;}const v=twVoice();if(v!==TW.vs){const f=TW.vs==='wait';TW.vs=v;if(f&&!busyIn())twDraw();}return;}
   const T=dshT();if(!T||T.br==null)return;dshSet('tw_s',GY.lock?`${gyTx()}`:'🔴 انفقد الاتجاه');dshSet('tw_g',TW.sigOn?(TW.sig?`📶 ${TW.sig}${TW.best!=null?'  •  الأحسن '+TW.best:''}`:'📶 لسا ما علّق'):'');
   if(!GY.lock){twSet('⚠️','انفقد الاتجاه','التطبيق طلع من الشاشة. وقّف وعيد من الأول','bad');twSay('انفقد الاتجاه، لازم تعيد من الأول','W',8000);return;}
-  if(n<TW.from){twSet(String(Math.ceil((TW.from-n)/1000)),'ركّب الموبايل على ضهر الصحن','ضهر الموبايل على ضهر الصحن، والشاشة لعندك','');return;}
+  // بيبلّش لحاله: لازم الموبايل يتحرّك من مكانه، وبعدها يضل ثابت وواقف 4 ثواني
+  if(n<TW.from){twSet('📱','ركّب الموبايل على ضهر الصحن','خد راحتك، ببلّش لحالي لما يثبت. ضهره على ضهر الصحن والشاشة لعندك','');if(GY.az==null)return;const P=TW.p0=TW.p0||{a:GY.az,p:DSH.pit,mv:false,t:n};
+    if(!P.mv){if(n-P.t<700){P.a=GY.az;P.p=DSH.pit;}else if(Math.abs(n180(GY.az-P.a))>10||Math.abs(DSH.pit-P.p)>15)P.mv=true;return;}
+    if(Math.abs(DSH.pit)>35||Math.abs(n180(GY.az-P.a))>3||Math.abs(DSH.pit-P.p)>3){P.a=GY.az;P.p=DSH.pit;P.t=n;return;}if(n-P.t<4000)return;TW.from=0;TW.at=0;}
   if(!DSH.hdAt||n-DSH.hdAt>1500||Math.abs(DSH.pit)>50){twSet('📱','عدّل الموبايل','ضهره لازم يكون على ضهر الصحن','bad');twSay('عدّل الموبايل، ضهره على ضهر الصحن','W',6000);return;}
-  if(!TW.old&&n-GY.lock>6e5){TW.old=1;TW.at=0;TW.hold=n+3000;twSay('صار للاتجاه عشر دقايق، ممكن يكون ضاع شوي','W');}
+  const old=n-GY.lock>6e5;
   if(TW.lost){if(twSay('انقطعت قراءة الإشارة، كمّل عالاتجاه','W')){TW.lost=false;TW.hold=n+2500;}return;}
   if(n<(TW.hold||0))return;
   const d=n180(T.br-DSH.hd),A=Math.abs(d),p=DSH.path&&DSH.pk===dshKey(T)?DSH.path:null,t=p?p.tilt-(DSH.pit-(DSH.zero||0)):null,B=t==null?0:Math.abs(t);
   // دخول وخروج بهامش، حتى ما يضل يغيّر رأيه
   if(A<=2.5){if(!TW.az&&/^(يمين|يسار)/.test(TW.said)&&!(TW.sigOn&&TW.sig&&TW.st)){TW.st=1;TW.at=0;TW.hold=n+1100;twSet('✋','وقّف','وصلت للاتجاه','ok');twSay('وقّف','OK');}TW.az=true;TW.ao=0;if(n<(TW.hold||0))return;}else if(A>4&&TW.az){TW.ao=TW.ao||n;if(n-TW.ao>800)TW.az=false;}else TW.ao=0;
   if(B<=1)TW.tl=true;else if(B>2)TW.tl=false;
-  const info=`الاتجاه ${A<1?'مزبوط':(d>0?'يمين ':'يسار ')+A.toFixed(0)+'°'}${t==null?'':` • الميلان ${B<.6?'مزبوط':(t>0?'ارفع ':'نزّل ')+B.toFixed(0)+'°'}`}`;
+  const info=`🎯 ${T.n}`;   // رقم واحد عالشاشة بس
   if(TW.sigOn&&TW.sig&&A<12){twSigSay(info);return;}
+  if(old){twSet('⏰','الاتجاه صار قديم','مرّت 10 دقايق. وقّف وتأكد من الشمال من جديد، أو خده من صحن شغّال','bad');twSay('الاتجاه صار قديم، جدّده قبل ما تشد','W',10000);return;}
   if(!TW.az){const r=twRd(A),w=d>0?'يمين':'يسار';twSet(d>0?'➡️':'⬅️',w+' '+r+'°',info,A<10?'near':'');twSay(w+' '+r,d>0?'R':'L',A<10?2500:3500);return;}
   if(t!=null&&!TW.tl){const r=twRd(B),w=t>0?'ارفع':'نزّل';twSet(t>0?'⬆️':'⬇️',w+' '+r+'°',info,'near');twSay((TW.said.startsWith('الاتجاه')||/^(ارفع|نزّل)/.test(TW.said)?'':'الاتجاه تمام. ')+w+' '+r,t>0?'U':'D',3500);return;}
-  twSet('✅','تمام، ثبّت البراغي',info+(t==null?' • الميلان مو محسوب':''),'ok');twSay(t==null?'الاتجاه تمام، ثبّت البراغي':'تمام، ثبّت البراغي','OK',12000);}
+  twSet('✅','قريب، شد خفيف',(t==null?'الميلان مو محسوب. ':'')+'هلق كمّل عالإشارة: حرّك شوي شوي لأقوى رقم، وبعدها شد البراغي','ok');twSay('قريب، شد خفيف وكمّل عالإشارة','OK',12000);}
 const busyIn=()=>{const e=document.activeElement;return e&&/INPUT|SELECT|TEXTAREA/.test(e.tagName);};
 
 /* ---------- الإشارة من الصحن نفسه (بلا إنترنت) ---------- */

@@ -59,7 +59,7 @@ let mpWant=false;
 function mpMatch(){if(!dshT()){toast('اختار برج أول');return;}if(!DSH.on){DSH.on=true;DSH.ge='';dshAudio();N.start();}mpWant=true;if(PR.sat==null){PR.sat=true;savePr();}dshTab('map');if(!dshMe())toast('⏳ عم يلقط الـ GPS… أو المس مكان صحنك');}
 function mpMatchGo(){const T=dshT(),me=dshMe();if(!MP||!T||!me)return false;mpWant=false;MP.sel=MP.tap=MP.mv=null;MP.follow=!DSH.man;MP.m.setView(me,18,{animate:false});mpRot('m');mpMk();mpLine();mpPanel();mpHint();poiAround(me).then(()=>{if(MP){mpPoi();mpPanel();}});return true;}
 function mpMatchEnd(){if(!MP)return;MP.follow=false;mpRot(PR.north==='h'?'h':'n');mpHint();mpMk();mpPanel();}
-function mpHint(){const h=$('#mp_h'),m=MP&&MP.rot==='m';if(!h)return;h.hidden=!m;$('#mp_t').hidden=!!m;$('#mp_n').hidden=!!m;$('#mp_me').hidden=!!m;if(m)h.innerHTML='<b>▲ البرج لهون</b>';}
+function mpHint(){const h=$('#mp_h'),m=MP&&MP.rot==='m';if(!h)return;h.hidden=!m;$('#mp_t').hidden=!!m;$('#mp_n').hidden=!!m;$('#mp_me').hidden=!!m;if(m)h.innerHTML='<b>▲ الهدف لهون</b>';}
 /* رأس الموبايل صار على البرج: منثبّت الاتجاه عليه */
 function mpMatchOk(){const T=dshT();if(!T||T.br==null)return;if(dshFar()){toast('صحّح موقعك أول');return;}if(!DSH.hdAt||Date.now()-DSH.hdAt>2000){toast('الحساس ما عم يعطي قراءة');return;}if(DSH.mode!=='top'){toast('خلّي الموبايل مسطّح على كفك واضغط مرة تانية');return;}
   if(GY.on&&GY.az!=null)gyRef(T.br,'مطابقة الخريطة');else{DSH.cal={o:n180(T.br-DSH.mag-dshDecNow()),f:DSH.mg,t:Date.now(),pos:DSH.pos?DSH.pos.slice():null,n:'مطابقة الخريطة',mode:'top'};DSH.lock=null;DSH.raw=[];buzz(120);}

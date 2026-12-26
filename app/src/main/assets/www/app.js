@@ -44,7 +44,7 @@ function resetSh(){const n=DB.pts.length,j=DB.jobs.length,o=parse(N.load('dbold'
 function resetJob(){Object.assign(DSH,{sel:null,man:null,cal:null,lock:null,path:null,pk:'',sg:'',myg:null,mygAt:null,lv:false,ob:null,my:4,fs:null,sl:null});Object.assign(GY,{psi:null,n:0,c:0,s:0,at:0,lock:0,src:'',sus:0});mpWant=false;if(MP){MP.sel=MP.tap=MP.mv=null;if(MP.rot==='m')mpMatchEnd();}dshSave();}
 async function resetGo(k){if(k!=='job'){if(!await ask({pts:'مسح كل الأبراج والعوائق؟ سجل التركيب بيضل.',jobs:'مسح كل سجل التركيب؟ الأبراج بتضل.',all:'مسح كل الأبراج والعوائق والسجل والإعدادات؟'}[k]+'\nفيك ترجّعهم من نفس الزر إذا غيّرت رأيك.','🗑 امسح'))return;
     if((DB.pts.length||DB.jobs.length||DB.obs.length)&&!N.save('dbold',JSON.stringify(DB))){toast('⚠️ ما قدرت أحفظ نسخة للرجوع، فما مسحت شي');return;}
-    if(k!=='jobs'){DB.pts=[];DB.obs=[];}if(k!=='pts')DB.jobs=[];if(!save())return;if(k==='all'){Object.assign(DSH,{ghz:5.5,ct:'LiteBeam 5AC-23',cg:null,ctx:null,nz:null,zero:0,snd:false});PR.adv=false;PR.theme='auto';PR.mv=null;PR.north='n';PR.sat=null;theme();}}
+    if(k!=='jobs'){DB.pts=[];DB.obs=[];}if(k!=='pts')DB.jobs=[];if(!save())return;if(k==='all'){N.save('reads','[]');Object.assign(DSH,{ghz:5.5,ct:'LiteBeam 5AC-23',cg:null,ctx:null,nz:null,zero:0,snd:false});PR.adv=false;PR.theme='auto';PR.mv=null;PR.north='n';PR.sat=null;theme();}}
   closeSheet();if(k!=='jobs')resetJob();mpShut();DSH.tab=k==='jobs'?'job':'aim';scrollTo(0,0);draw();toast(k==='job'?'✅ بلّش من جديد':'✅ انمسح');}
 function resetUndo(){const o=cleanDb(parse(N.load('dbold'),{})),h=x=>new Set(x.map(p=>p.id)),a=h(DB.pts),b=h(DB.obs),c=h(DB.jobs);DB.pts.push(...o.pts.filter(p=>!a.has(p.id)));DB.obs.push(...o.obs.filter(p=>!b.has(p.id)));DB.jobs=DB.jobs.concat(o.jobs.filter(p=>!c.has(p.id))).sort((x,y)=>y.t-x.t);if(!save())return;N.save('dbold','');closeSheet();draw();toast('✅ رجعوا');}
 
@@ -72,7 +72,7 @@ function draw(){const t=DSH.tab,V=$('#view');DSH.rot={};DSH.tk='';
   if(t==='aim'&&$('#cmp_cal')){dshCalBar();dshTiltUi();dshLockUi();}if(t==='path'&&!off('path'))dshPathGo();if(t==='best')ptList();if(t==='job'){dshSig();dshJobs();}
   dshDraw();}
 function topH(t){if(!DB.pts.some(p=>p.k==='t'))return t==='best'?'':`<div class="card"><h2>👋 أهلاً فيك</h2><div>ضيف أول برج، وبعدها البوصلة بتوجّه صحنك عليه وبتحسبلك الطريق والميلان.</div><button class="btn w mt" onclick="dshTab('map')">🗺 حدده على الخريطة</button><button class="btn ghost w mt" onclick="ptEdit()">➕ ضيف أول برج</button><button class="btn ghost w mt" onclick="doImport()">📥 عندي ملف أبراج (KML أو CSV)</button></div>`;
-  return `<div class="card"><label><span class="muted" style="font-size:12.5px">البرج:</span><select class="ipt" id="cmp_sel" onchange="dshPick(this.value)"></select></label>
+  return `<div class="card"><label><span class="muted" style="font-size:12.5px">🎯 الهدف (البرج البعيد اللي بدك توجّه عليه):</span><select class="ipt" id="cmp_sel" onchange="dshPick(this.value)"></select></label>
     <div class="g2 mt"><button class="btn" id="cmp_go" onclick="dshGo()"></button><button class="btn ghost" id="cmp_pos"></button></div>
     <div id="cmp_pm"></div><div id="cmp_warn"></div><button class="btn ghost sm w mt" onclick="resetSh()">🔄 ابدأ من جديد</button></div>`;}
 function dshFill(){const S_=$('#cmp_sel');if(!S_)return;const A=dshTargets();if(dshMe())A.sort((a,b)=>a.dm-b.dm);else A.sort((a,b)=>a.n.localeCompare(b.n,'ar'));if(!A.some(x=>x.id===DSH.sel)){DSH.sel=A[0]?A[0].id:null;}
