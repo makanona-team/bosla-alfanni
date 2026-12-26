@@ -1,0 +1,163 @@
+status: success sha: eef11adfc6ce551978cea5e56cc4e7f98c4b9feb run: 51906912144
+138:✅ ملف غريب ❌ لازم الملف يكون فيه أعمدة: name, lat, lon
+== tail
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:processDebugManifestForPackage
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugJavaRes NO-SOURCE
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugJniLibFolders
+> Task :app:mergeDebugJavaResource
+> Task :app:processDebugResources
+> Task :app:mergeExtDexDebug
+> Task :app:mergeLibDexDebug
+> Task :app:mergeDebugNativeLibs NO-SOURCE
+
+> Task :app:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:stripDebugDebugSymbols NO-SOURCE
+> Task :app:mergeProjectDexDebug
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798265477875.json
+[Incubating] Problems report is available at: file:///home/runner/work/bosla-alfanni/bosla-alfanni/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 14s
+34 actionable tasks: 34 executed
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkWeb
+> Task :app:preBuild
+> Task :app:preDebugBuild
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateDebugBuildConfig
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:mergeDebugShaders UP-TO-DATE
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:compressDebugAssets UP-TO-DATE
+> Task :app:desugarDebugFileDependencies UP-TO-DATE
+> Task :app:processDebugJavaRes NO-SOURCE
+> Task :app:mergeDebugJavaResource UP-TO-DATE
+> Task :app:checkDebugDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexDebug UP-TO-DATE
+> Task :app:mergeLibDexDebug UP-TO-DATE
+> Task :app:mergeDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeDebugNativeLibs NO-SOURCE
+> Task :app:stripDebugDebugSymbols NO-SOURCE
+> Task :app:validateSigningDebug UP-TO-DATE
+> Task :app:writeDebugAppMetadata UP-TO-DATE
+> Task :app:writeDebugSigningConfigVersions UP-TO-DATE
+> Task :app:processDebugManifestForPackage
+> Task :app:processDebugResources
+
+> Task :app:compileDebugJavaWithJavac
+Note: /home/runner/work/bosla-alfanni/bosla-alfanni/app/src/main/java/com/feras/bosla/MainActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics UP-TO-DATE
+> Task :app:mergeProjectDexDebug
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798265491270.json
+[Incubating] Problems report is available at: file:///home/runner/work/bosla-alfanni/bosla-alfanni/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 9s
+34 actionable tasks: 12 executed, 22 up-to-date
+OK   معلومات الجهاز 
+webview Mozilla/5.0 (Linux; Android 14; sdk_gphone64_x86_64 Build/UE1A.230829.050; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/113.0.5672.136 Mobile Safari/537.36
+OK   الحفظ بملف 
+OK   ارتفاع حقيقي لدير الزور (180-260 م) 215.78451761314136
+OK   محفوظ بالموبايل 
+OK   خريطة OSM 
+OK   مسار غلط ممنوع 
+OK   GPS واصل [35.3299983,40.1499983]
+OK   رأس الموبايل شمال 0.02993042983655414
+field [46.86939939875484,3,"top",-89.9999999999994]
+OK   رأس الموبايل شرق = 90 93.81369453626348
+OK   واقف وضهره للشمال = 0 359.9594909933584 cam pit=0.023301559063389748
+OK   الطريق انحسب من أرض حقيقية برج
+4.54 كم
+✅ الطريق مكشوف. أضيق نقطة على بُعد 426 م منك، والخط فوقها بـ 4 م.
+📐 ارفع الصحن 0.2°‎ • أرضك 210 م • أرض البرج 202 م عن سطح البحر
+الارتفاعات تقريبية (± كم متر) • Terrain Tiles (Mapzen/AWS)
+OK   ترتيب الأبراج 
+OK   الخريطة رسمت 
+OK   رجوع سكّر الخريطة 
+gyro [true,2.0130000000000012,true,359.95055554711325,359.95594447110784,"🟡 لقط الشمال تلقائي، بس لسا ما تأكد. اضغط 👣 تحت"]
+OK   صور القمر المجانية 
+OK   أسماء فوق القمر 
+OK   معالم دير الزور 42
+OK   صفحة الخريطة وموقعي 
+OK   لمسة إصبع حقيقية 
+OK   اربط عليه ✕
+🗼 برج الشرق
+4.54 كم • شرق 90°‎
+✅ الطريق مكشوف
+🗺 طابق ووجّه
+🧭 السهم
+⛰ الطريق
+✏️ عدّل
+↔️ انقله
+OK   رجوع سكّر البطاقة 
+OK   قمر مع أسماء المعالم 🛒 ڤالنتينو للالبسه النسائيه، 📍 غرفة التجارة دير الزور، 📍 مبنى البريد الاول، 🏫 ثانوية غسان عبود للبنات، 🏥 Al Noor Hospital، 📍 محكمة دير الزور
+OK   مطابقة الخريطة 
+OK   بعد التثبيت على البرج ✅ الموبايل موجّه على الهدف | 🟢 ثابت على مطابقة الخريطة (من 3 ث)
+OK   الخريطة بتدور 
+Warning: Activity not started, its current task has been brought to the front
+OK   رجع الحساس بعد الخلفية 
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+OK   موقع من تطبيق تاني 
+OK   البيانات باقية بعد الإغلاق 
+OK   بلا أعطال []
+voice net
+OK   كلمة سر غلط كلمة السر مرفوضة
+OK   قراءة إشارة airOS -71 
+OK   عنوان خارجي ممنوع عنوان غير مسموح|true
+OK   قراءة إشارة airOS 8 {"s":-63,"host":"Dish8","mode":"sta-ptmp"}
+OK   أول مكان ✅ أول مكان تمام
+OK   الشمال من مكانين ✅ المكانين متفقين (فرق 0.0°)
+OK   بلّش وضع البرج 
+auto start 0
+OK   بيوجّه بالصوت يسار 20°‎ | 🎯 برج الشمال | يسار 20،يسار 20،يسار 20
+OK   الشاشة ما بتنطفي والاتجاه ما بيضيع 1798265775843
+sig 📶 -60 • الأحسن -60 16
+OK   بلا إذن بيطلبه 
+OK   بصمة غلط مرفوضة err HTTP 503
+OK   نزل التحديث install 
+OK   التحديث تثبّت 
+OK   النسخة الجديدة والبيانات متل ما هي 
+OK   سجل أندرويد نظيف 
+EMU ALL OK
