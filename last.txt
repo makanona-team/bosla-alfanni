@@ -1,0 +1,163 @@
+status: success sha: eef11adfc6ce551978cea5e56cc4e7f98c4b9feb run: 51908205902
+138:✅ ملف غريب ❌ لازم الملف يكون فيه أعمدة: name, lat, lon
+== tail
+✅ تقرير 📡 تقرير ربط: شمالي
+المسافة: 3.44 كم • التردد: 5.5 غيغا
+
+🏠 طرف الزبون
+الجهاز: C5c + صحن خارجي (30 dBi)
+الاتجاه: 346.6° شمال • مستوي
+الارتفاع عن الأرض: 6 م
+https://maps.google.com/?q=35.330000,40.150000
+
+🗼 طرف البرج
+الجهاز: LiteAP AC (LAP-120) (16 dBi)
+الاتجاه: 166.6° جنوب • نزّل 0.2°
+الارتفاع عن الأرض: 15 م
+https://maps.google.com/?q=35.360100,40.141200
+
+📶 النتيجة
+الطريق: مكشوف
+الإشارة المتوقعة: -52 dBm عند الزبون، -52 dBm عند البرج
+أنسب قناة: 80 ميغاهرتز • السرعة ~475 ميغا • هامش 35 dB
+
+الأرقام تقديرية • بوصلة الفني
+✅ خسارة العائق محسوبة لازم تطلع معك حوالي -84 dBm على 6.35 كم | ⛰ محسوب معها 30 dB خسارة من الطريق المسكّر | السرعة المتوقعة | ⭐ قناة 20 | 🔴 ضعيف • هامش 9 dB | ~25 ميغا | قناة 40 | 🔴
+✅ 60 غيغا بلا سرعة 
+✅ سجل زبون ← شمالي | 346.6° شمال • ميلان ⬆0.1°‎ • 3.44 كم • -61 dBm | 26/12/2026 • C5c + صحن خارجي | 🧭 | 🗑 | 🧭 بيرجّع نفس المو
+✅ استرجاع تركيب 
+✅ نسخة واسترجاع 
+✅ CSV 
+✅ فاتح 
+✅ متقدم 
+✅ طاقة 
+✅ اتجاه بث 
+✅ انحفظ الاتجاه 
+✅ وضع البرج فتح 
+✅ الشمال التلقائي لحالو ما بيكفي 🟡 لقط الشمال تلقائي، بس لسا ما تأكد. اضغط 👣
+✅ أول مكان 👣 2 من 2: امشي 5 خطوات، لف نص لفة، واضغط
+✅ لازم يلف نص لفة ⚠️ لسا ما لفّيت. امشي 5 خطوات ولف حالك نص لفة، وبعدها اضغط
+✅ حديد من الجنب انكشف 🔴 الشمال فرق 17°‎ بين المكانين: في حديد حواليك أو كفر مغناطيس. ابعد أكتر وعيد، أو طابق الخريطة
+✅ مكانين متفقين ('✅ المكانين متفقين (فرق 0.1°\u200e)', 205.28944440865178)
+✅ بيستنى التركيب 
+✅ بالإيد ما بيبلّش 
+✅ يمين 20 ('يمين 20°\u200e', ['حط الموبايل على ضهر الصحن', 'يمين 20'])
+✅ يسار 6 يسار 6°‎
+✅ بيقول وقّف أول ما يوصل ['يسار 4', 'وقّف', 'الاتجاه تمام. ارفع 5', 'ارفع 5']
+✅ ارفع 5 ('ارفع 5°\u200e', ['وقّف', 'الاتجاه تمام. ارفع 5', 'ارفع 5'])
+✅ قريب، شد خفيف قريب، شد خفيف
+✅ ما بيزعج بعد التمام 
+✅ اتجاه قديم الاتجاه صار قديم
+✅ نبّه لوضعية الموبايل عدّل الموبايل
+✅ لمسة بالغلط ما بتوقف 
+✅ زر الرجوع ما بيوقف 
+✅ ضغطة طويلة بتوقف 
+✅ بلا شمال ما بيبلّش 
+✅ مرجع الصحن ['خليه ثابت', 'حط الموبايل على ضهر الصحن', 'انحفظ الاتجاه. انقل الموبايل للصحن الجديد']
+✅ ما بيبلّش وهو لسا على صحن المرجع 
+✅ توجيه من المرجع يمين 8°‎
+✅ بيقول الإشارة ['انحفظ الاتجاه. انقل الموبايل للصحن الجديد', 'يمين 8', 'أحسن، 70']
+✅ أحسن إشارة ['يمين 8', 'أحسن، 70', 'أحسن، 58']
+✅ ارجع لأحسن مكان (['أحسن، 70', 'أحسن، 58', '66، ارجع يسار'], '🎯 شمالي • الأحسن -58')
+✅ انقطاع الإشارة بيرجع للاتجاه ['يسار 5', 'انقطعت قراءة الإشارة، كمّل عالاتجاه', 'يسار 5']
+✅ الإشارة انحطت بالحاسبة 
+✅ صوت بدو نت بيضل معه صفير 
+✅ كلام بس 
+✅ بلا صوت عربي 
+✅ خطأ وصول 
+✅ قراءة الدقة انحفظت ([{'t': 1798266148880, 'n': 'شمالي', 'br': 346.589614900382, 'dm': 3440.820647613606, 'e': 6.980864640164555, 'md': 'top', 'src': 'تلقائي بلا تأكيد', 'age': 0, 'tl': None, 'v': '1.0'}], '')
+✅ بدها جهات 
+✅ نص المشاركة 📝 فحص دقة بوصلة الفني 1.0
+📱 samsung S23
+المتوسط 7.0° • الأسوأ 7.0° • 1 قراءات
+
+شمال 347°: غلط +7.0° • 3.44 كم • مسطّح • تلقائي بلا تأكيد
+✅ شغلة جديدة 
+✅ تصفير كلشي 
+✅ رجوع التصفير 
+✅ مسح السجل بس 
+✅ شريط التحديث 
+✅ جرس 
+✅ إعلان بلا HTML 
+✅ انقرأ 
+✅ تنزيل 
+✅ خطأ تنزيل 
+✅ مفتاح إيقاف 
+✅ لاحقاً 
+✅ إجباري 
+✅ مخرج إذا التنزيل ما زبط 
+✅ إجباري بلا نت ما بيوقف الشغل 
+✅ البيانات باقية 
+✅ عطل بلا إحداثيات 
+✅ مطوّر 
+✅ ملف معطوب ما بيضيع 
+✅ عرض 340 aim 
+✅ عرض 340 path 
+✅ عرض 340 map 
+✅ عرض 340 best 
+✅ عرض 340 job 
+✅ عرض 340 more 
+✅ بلا أخطاء []
+كل الفحوص نجحت
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkWeb
+> Task :app:preBuild
+> Task :app:preReleaseBuild
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:mergeReleaseNativeLibs NO-SOURCE
+> Task :app:stripReleaseDebugSymbols NO-SOURCE
+> Task :app:extractReleaseNativeSymbolTables NO-SOURCE
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:generateReleaseBuildConfig
+> Task :app:javaPreCompileRelease
+> Task :app:generateReleaseResValues
+> Task :app:checkReleaseAarMetadata
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:packageReleaseResources
+> Task :app:mergeReleaseResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :app:parseReleaseLocalResources
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:desugarReleaseFileDependencies
+> Task :app:mergeReleaseStartupProfile
+> Task :app:processReleaseManifestForPackage
+> Task :app:mergeExtDexRelease
+> Task :app:mergeReleaseArtProfile
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseAssets
+> Task :app:compressReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:processReleaseJavaRes NO-SOURCE
+> Task :app:processReleaseResources
+> Task :app:mergeReleaseJavaResource
+
+> Task :app:compileReleaseJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :app:dexBuilderRelease
+> Task :app:mergeReleaseGlobalSynthetics
+> Task :app:collectReleaseDependencies
+> Task :app:mergeDexRelease
+> Task :app:sdkReleaseDependencyData
+> Task :app:compileReleaseArtProfile
+> Task :app:validateSigningRelease
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+> Task :app:optimizeReleaseResources
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1798266194073.json
+[Incubating] Problems report is available at: file:///home/runner/work/bosla-alfanni/bosla-alfanni/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 13s
+40 actionable tasks: 40 executed
+RELEASED 1.5 https://bosla-alfanni.eng-feras2025.workers.dev
