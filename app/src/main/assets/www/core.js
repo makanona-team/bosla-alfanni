@@ -187,7 +187,7 @@ const NV={st:0,on:false,m:''};
 function nvReset(){Object.assign(NV,{st:0,on:false,m:''});}
 function nvGo(){const n=Date.now();if(NV.on)return;if(!DSH.on){toast('شغّل البوصلة أول');return;}if(!GY.on){toast('موبايلك بلا حساس دوران، طابق الخريطة بدالها');return;}
   if(NV.st&&n-NV.t>12e4){nvReset();NV.m='طوّلت بين المكانين، منعيد من الأول';}
-  if(NV.st&&(Math.abs(n180(GY.az-NV.az))<90||n-NV.t<3000)){NV.m='⚠️ لسا ما لفّيت. امشي 5 خطوات ولف حالك نص لفة، وبعدها اضغط';buzz(60);nvUi();return;}
+  if(NV.st&&Math.abs(n180(GY.az-NV.az))<90){NV.m='⚠️ لسا ما لفّيت. امشي 5 خطوات ولف حالك نص لفة، وبعدها اضغط';buzz(60);nvUi();return;}
   Object.assign(NV,{on:true,c:0,s:0,d:0,t0:n,m:''});nvUi();}
 function nvFeed(p,dt,now){if(GY.clean){NV.c+=Math.cos(p*D2R)*dt;NV.s+=Math.sin(p*D2R)*dt;NV.d+=dt;}
   if(NV.d<2){if(now-NV.t0>7000){NV.on=false;NV.m='🧲 في حديد قريب هون. ابعد كم متر واضغط مرة تانية';buzz(300);}return;}
